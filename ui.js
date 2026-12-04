@@ -43,6 +43,7 @@ const ICONS = {
   target: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.500a4.500 4.500 0 100 9 4.500 4.500 0 000-9zM12 11.500v1',
   note: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',
   pin: 'M9 3h6l-1.200 6L17 12v2H7v-2l3.200-3zM12 14v7',
+  folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
   timer: 'M9 2h6M12 8v5l3 2M12 5a8 8 0 100 16 8 8 0 000-16z',
   calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
@@ -342,11 +343,11 @@ export function choiceSheet({ title, message, options, cancel = true, compact = 
     const finish = (v) => { if (!finished) { finished = true; resolve(v); } };
     const list = h('div', { class: 'choice-list' + (compact ? ' is-compact' : '') }, options.map((o) =>
       h('button', {
-        class: 'choice' + (o.danger ? ' is-danger' : '') + (o.selected ? ' is-selected' : ''), disabled: o.disabled,
+        class: 'choice' + (o.danger ? ' is-danger' : '') + (o.selected ? ' is-selected' : '') + (o.accent ? ' is-accent' : ''), disabled: o.disabled,
         onclick: () => { finish(o.value); close(); },
       },
       h('span', { class: 'choice-main' }, h('span', { class: 'choice-label', text: o.label }), o.sub ? h('span', { class: 'choice-sub', text: o.sub }) : null),
-      o.selected ? icon('check', 20) : null)));
+      o.selected ? icon('check', 20) : o.icon ? icon(o.icon, 20) : null)));
     let search = null, none = null;
     if (searchable) {
       none = h('p', { class: 'choice-none', text: 'No exercises match that search.', hidden: true });

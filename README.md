@@ -354,3 +354,9 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 - **Optional rest timers.** Nothing new shows until you use it. On an exercise's ⋮ menu choose Rest timer (30 s to 5 min, or No timer) and ticking any of its sets starts that countdown instead of the default. A set's type sheet has "Rest timer after this set" for one-off overrides. A small chip appears on the exercise only once a timer is set. Works in plans and while logging, and is included in exported programmes.
 - **Programme folders.** New folder on the Programmes page; move a programme with ⋮ → Move to folder. Folders collapse and can be renamed. Deleting a folder keeps its programmes.
 - **Hide programmes and folders.** ⋮ → Hide. Hidden items leave the list; a Show hidden button at the bottom brings them back to unhide. Nothing is deleted.
+
+## 2.44.0
+- **Type your own rest time.** Rest timers now take any time you type (1:30, 90, 2m) instead of a fixed list. Blank uses the default, 0 means no timer.
+- **Rest shown under the set.** A set with its own rest time gets a small line under it ("Rest 1:15 after this set"). Tap it to change it. No countdown, it's just a reminder.
+- "Rest timer after this set" is now highlighted in the set-type sheet so it reads as a separate option from the set types.
+- **Cleaner Programmes page.** Folders are now clearly folders (folder icon, tinted box with a count, programmes inside). The extra buttons are gone: the + at the top has New programme, New folder, Import, and Reorder programmes / folders. A folder's ⋮ menu can reorder just its programmes. "Show hidden" is a quiet link at the bottom that only appears when something is hidden.

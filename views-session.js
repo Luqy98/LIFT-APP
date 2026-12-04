@@ -10,7 +10,7 @@ import {
 import { pickMovement } from './picker.js';
 import { exerciseArt } from './art.js';
 import { notesList, addNote, canAddNote, editFreeNote } from './notes.js';
-import { workoutView } from './views-workouts.js';
+import { workoutView, setRestNote } from './views-workouts.js';
 import { pickRest, restChipText, restText } from './rest-pick.js';
 
 // ---- Rest timer (kept across re-renders) --------------------------------------
@@ -132,14 +132,14 @@ function entryCard(s, entry, index, prev, active) {
   const rows = entry.sets.map((set, i) => {
     const label = set.type === 'normal' ? String(++n) : typeInfo(set.type).short;
     return setRow(s, entry, set, i, prev?.sets, active, label);
-  });
+  }).flat();
   return h('section', { class: `card entry entry-log wk wk-${S.sessionColor(s)}` },
     h('div', { class: 'entry-head' },
       h('span', { class: 'art-tile art-sm', 'aria-hidden': 'true' }, exerciseArt(name, 28)),
       h('button', { class: 'entry-name', onclick: () => entryMenu(s, entry, index), text: name }),
       h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': `History of ${name} in this workout`, onclick: () => nav.push(movementHistoryView, { exerciseId: entry.exerciseId, slotId: s.slotId }) },
         icon('history', 18), h('span', { text: 'History' }))),
-    (() => { const t = restChipText(entry.rest, entry.sets, 'trest'); return t ? h('button', { class: 'rest-chip', 'aria-label': t + '. Change', onclick: () => editEntryRest(s, entry) }, icon('timer', 14), h('span', { text: t })) : null; })(),
+    (() => { const t = restChipText(entry.rest); return t ? h('button', { class: 'rest-chip', 'aria-label': t + '. Change', onclick: () => editEntryRest(s, entry) }, icon('timer', 14), h('span', { text: t })) : null; })(),
     notesList(entry, () => S.touchSession(s), () => nav.refresh()),
     s.deload ? deloadHint(entry.exerciseId) : null,
     entry.sets.some((x) => x.trir) ? h('div', { class: 'entry-rir', text: 'Target RIR: ' + entry.sets.map((x) => x.trir || '–').join(' · ') }) : null,
@@ -170,7 +170,7 @@ function setRow(s, entry, set, idx, prevSets, active, label) {
   const phW = set.tw != null ? fmtW(set.tw) : ps ? fmtW(ps.weight) : '';
   const phR = set.tr ? String(set.tr) : ps ? fmt(parseNum(ps.reps), 0) : '';
   const t = typeInfo(set.type);
-  return h('div', { class: 'srow' + (set.done ? ' is-done' : '') },
+  return [h('div', { class: 'srow' + (set.done ? ' is-done' : '') },
     h('button', { class: 'pill pill-' + set.type, 'aria-label': `Set ${label}, ${t.label}. Change type`, onclick: () => setMenu(s, entry, set), text: label }),
     h('div', { class: 'prev', text: ps ? setLabel(ps) : '–' }),
     numInput({ value: set.weight, placeholder: phW, mode: 'decimal', label: 'Weight in kilograms', onValue: (v) => { set.weight = v; S.touchSession(s); } }),
@@ -189,7 +189,15 @@ function setRow(s, entry, set, idx, prevSets, active, label) {
         S.touchSession(s);
         nav.refresh();
       },
-    }, icon('check', 20)));
+    }, icon('check', 20))),
+  setRestNote(set.trest, () => editSetRest(s, entry, set))];
+}
+
+async function editSetRest(s, entry, set) {
+  const r = await pickRest({ title: 'Rest after this set', current: set.trest, inherit: entry.rest });
+  if (!r) return;
+  if (r.sec == null) delete set.trest; else set.trest = r.sec;
+  S.touchSession(s); nav.refresh();
 }
 
 async function setMenu(s, entry, set) {
@@ -197,17 +205,12 @@ async function setMenu(s, entry, set) {
     title: 'Set type',
     options: [
       ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
-      { label: 'Rest timer after this set', sub: set.trest != null ? restText(set.trest) : 'Optional, set one just for this set', value: '__rest' },
+      { label: 'Rest timer after this set', sub: set.trest != null ? restText(set.trest) : 'Not a set type. Sets a rest time for this set only.', value: '__rest', accent: true, icon: 'timer' },
       { label: 'Delete this set', value: '__delete', danger: true },
     ],
   });
   if (!v) return;
-  if (v === '__rest') {
-    const r = await pickRest({ title: 'Rest after this set', current: set.trest, inherit: entry.rest, inheritLabel: entry.rest != null ? 'Same as the exercise' : 'Use the default' });
-    if (!r) return;
-    if (r.sec == null) delete set.trest; else set.trest = r.sec;
-    S.touchSession(s); nav.refresh(); return;
-  }
+  if (v === '__rest') { await editSetRest(s, entry, set); return; }
   if (v === '__delete') entry.sets = entry.sets.filter((x) => x !== set);
   else set.type = v;
   S.touchSession(s);

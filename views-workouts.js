@@ -33,7 +33,7 @@ export function workoutsRoot() {
   const body = ui.seg === 'programmes' ? routinesContent() : historyContent();
   return {
     title: 'Workouts',
-    actions: ui.seg === 'programmes' ? [iconBtn('plus', 'New programme', newRoutine)] : [],
+    actions: ui.seg === 'programmes' ? [iconBtn('plus', 'Add or organise programmes', addMenu)] : [],
     content: h('div', { class: 'page' }, segmented([['programmes', 'Programmes'], ['history', 'History']], ui.seg, (v) => { ui.seg = v; nav.refresh(); }), body),
   };
 }
@@ -61,27 +61,49 @@ function routinesContent() {
     const inside = S.data.routines.filter((r) => r.folderId === f.id);
     const shown = inside.filter((r) => ui.showHidden || !r.hidden);
     if (!shown.length && inside.length && !ui.showHidden) continue; // everything inside is hidden
-    out.push(h('section', { class: 'folder' + (f.hidden ? ' is-hidden-item' : '') },
+    out.push(h('section', { class: 'folder' + (f.hidden ? ' is-hidden-item' : '') + (f.collapsed ? ' is-collapsed' : '') },
       h('div', { class: 'folder-head' },
-        h('button', { class: 'folder-toggle', 'aria-expanded': String(!f.collapsed), 'aria-label': `${f.name}, ${plural(shown.length, 'programme')}. ${f.collapsed ? 'Expand' : 'Collapse'}`,
+        h('button', { class: 'folder-toggle', 'aria-expanded': String(!f.collapsed), 'aria-label': `Folder ${f.name}, ${plural(shown.length, 'programme')}. ${f.collapsed ? 'Expand' : 'Collapse'}`,
           onclick: () => { S.setFolderCollapsed(f.id, !f.collapsed); nav.refresh(); } },
-        icon(f.collapsed ? 'right' : 'down', 16),
+        h('span', { class: 'folder-ic' }, icon('folder', 20)),
         h('span', { class: 'folder-name', text: f.name }),
         f.hidden ? h('span', { class: 'tag-hidden', text: 'Hidden' }) : null,
-        h('span', { class: 'folder-count', text: String(shown.length) })),
+        h('span', { class: 'folder-count', text: String(shown.length) }),
+        h('span', { class: 'folder-chev' }, icon(f.collapsed ? 'right' : 'down', 16))),
         iconBtn('more', `Options for folder ${f.name}`, () => folderMenu(f))),
-      f.collapsed ? null : h('div', { class: 'list folder-list' }, shown.length ? shown.map(card) : h('p', { class: 'folder-empty', text: 'Empty. Use a programme’s ⋯ menu → Move to folder.' }))));
+      f.collapsed ? null : h('div', { class: 'list folder-list' }, shown.length ? shown.map(card) : h('p', { class: 'folder-empty', text: 'Empty. Open a programme’s ⋯ menu and choose Move to folder.' }))));
   }
   const loose = S.data.routines.filter((r) => (!r.folderId || !S.folderById(r.folderId)) && showing(r));
   if (loose.length) out.push(h('div', { class: 'list' }, loose.map(card)));
   if (!out.length) out.push(h('p', { class: 'hint', text: 'Everything here is hidden.' }));
-  const foot = [
-    h('button', { class: 'btn btn-block btn-ghost', onclick: importProgrammeFile }, icon('plus', 18), h('span', { text: 'Import programme' })),
-    h('button', { class: 'btn btn-block btn-ghost', onclick: newFolder }, icon('plus', 18), h('span', { text: 'New folder' })),
-  ];
-  if (hiddenCount) foot.push(h('button', { class: 'btn btn-block btn-ghost', 'aria-pressed': String(!!ui.showHidden), onclick: () => { ui.showHidden = !ui.showHidden; nav.refresh(); } }, h('span', { text: ui.showHidden ? 'Hide hidden items again' : `Show hidden (${hiddenCount})` })));
-  return [...out, ...foot];
+  if (hiddenCount) out.push(h('button', { class: 'hidden-toggle', 'aria-pressed': String(!!ui.showHidden), onclick: () => { ui.showHidden = !ui.showHidden; nav.refresh(); } },
+    h('span', { text: ui.showHidden ? 'Hide the hidden items again' : `${hiddenCount} hidden · Show` })));
+  return out;
 }
+
+/** The + menu: everything that adds or organises, so the page itself stays clean. */
+async function addMenu() {
+  const v = await choiceSheet({
+    title: 'Programmes',
+    options: [
+      { label: 'New programme', value: 'new', sub: 'Build one from scratch' },
+      { label: 'New folder', value: 'folder', sub: 'Group programmes together' },
+      { label: 'Import programme', value: 'import', sub: 'From a .lift.json file' },
+      ...(S.data.routines.length > 1 ? [{ label: 'Reorder programmes', value: 'order', sub: 'Drag them into a new order' }] : []),
+      ...(S.data.folders.length > 1 ? [{ label: 'Reorder folders', value: 'forder', sub: 'Drag folders into a new order' }] : []),
+    ],
+  });
+  if (v === 'new') await newRoutine();
+  else if (v === 'folder') await newFolder();
+  else if (v === 'import') await importProgrammeFile();
+  else if (v === 'order') reorderProgrammes(() => S.data.routines, 'Reorder Programmes', (r) => S.folderById(r.folderId)?.name || 'No folder');
+  else if (v === 'forder') {
+    openReorder({ title: 'Reorder Folders', rows: () => S.data.folders.map((f) => ({ id: f.id, name: f.name, sub: plural(S.data.routines.filter((r) => r.folderId === f.id).length, 'programme') })), apply: (ids) => S.reorderList(S.data.folders, ids) });
+  }
+}
+const reorderProgrammes = (list, title, sub) => openReorder({
+  title, rows: () => list().map((r) => ({ id: r.id, name: r.name, sub: sub(r) })), apply: (ids) => S.reorderRoutines(ids),
+});
 
 /** A programme is hidden by itself, or by sitting in a hidden folder. */
 const isHidden = (r) => !!r.hidden || !!(r.folderId && S.folderById(r.folderId)?.hidden);
@@ -99,6 +121,7 @@ async function folderMenu(f) {
     title: f.name,
     options: [
       { label: 'Rename folder', value: 'rename' },
+      ...(S.data.routines.filter((r) => r.folderId === f.id).length > 1 ? [{ label: 'Reorder programmes', value: 'order', sub: 'Drag the ones in this folder' }] : []),
       { label: f.hidden ? 'Unhide folder' : 'Hide folder', value: 'hide', sub: f.hidden ? 'Show it in the list again' : 'Hides it and everything inside from this list' },
       { label: 'Delete folder', value: 'del', danger: true, sub: 'Programmes inside are kept and move out of the folder' },
     ],
@@ -106,6 +129,8 @@ async function folderMenu(f) {
   if (v === 'rename') {
     const x = await formDialog({ title: 'Rename folder', fields: [{ key: 'name', label: 'Folder name', value: f.name, capitalize: 'words' }], validate: (g) => (!g.name.trim() ? 'Name can’t be empty.' : null) });
     if (x) { S.renameFolder(f.id, x.name); nav.refresh(); }
+  } else if (v === 'order') {
+    reorderProgrammes(() => S.data.routines.filter((r) => r.folderId === f.id), 'Reorder Programmes', () => f.name);
   } else if (v === 'hide') {
     S.setFolderHidden(f.id, !f.hidden);
     if (!f.hidden) { /* unhidden */ } else toast('Folder hidden. “Show hidden” at the bottom brings it back.');
@@ -464,19 +489,20 @@ function itemCard(workout, item, index) {
   let n = 0;
   const rows = item.sets.map((set, i) => {
     const label = set.type === 'normal' ? String(++n) : typeInfo(set.type).short;
-    return h('div', { class: 'srow srow-plan' },
+    return [h('div', { class: 'srow srow-plan' },
       h('button', { class: 'pill pill-' + set.type, 'aria-label': `Set ${label}, ${typeInfo(set.type).label}. Change type`, text: label, onclick: () => planSetType(item, set) }),
       h('input', { class: 'num', type: 'text', inputmode: 'text', autocomplete: 'off', placeholder: set.type === 'hold' ? 'seconds' : 'reps', 'aria-label': set.type === 'hold' ? 'Target seconds' : 'Target reps', value: set.reps ?? '', oninput: (e) => { set.reps = e.target.value.trim(); S.touch(); } }),
       h('input', { class: 'num', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'kg', 'aria-label': 'Target weight in kilograms', value: set.weight ?? '', oninput: (e) => { set.weight = e.target.value.trim() === '' ? null : parseNum(e.target.value); S.touch(); } }),
       h('input', { class: 'num', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '3', placeholder: 'RIR', 'aria-label': 'Target reps in reserve', value: set.rir ?? '', oninput: (e) => { const v = e.target.value.trim(); if (v) set.rir = v; else delete set.rir; S.touch(); } }),
-      iconBtn('x', 'Remove set', () => { item.sets = item.sets.filter((x) => x !== set); S.touch(); nav.refresh(); }, 'icon-btn-sm'));
-  });
+      iconBtn('x', 'Remove set', () => { item.sets = item.sets.filter((x) => x !== set); S.touch(); nav.refresh(); }, 'icon-btn-sm')),
+    setRestNote(set.rest, () => planSetRest(item, set))];
+  }).flat();
   return h('section', { class: `card entry entry-plan wk wk-${workout.color ?? 0}` },
     h('div', { class: 'entry-head' },
       h('span', { class: 'art-tile art-sm', 'aria-hidden': 'true' }, exerciseArt(ex?.name || '', 28)),
       h('button', { class: 'entry-name', text: ex?.name || 'Deleted exercise', onclick: () => itemMenu(workout, item, index) }),
       iconBtn('more', 'Exercise options', () => itemMenu(workout, item, index))),
-    restChip(restChipText(item.rest, item.sets, 'rest'), () => editItemRest(item)),
+    restChip(restChipText(item.rest), () => editItemRest(item)),
     notesList(item, () => S.touch(), () => nav.refresh()),
     h('div', { class: 'sets' },
       h('div', { class: 'srow srow-plan srow-head' }, h('span', { text: 'Set' }), h('span', { text: 'Reps' }), h('span', { text: 'Kg' }), h('span', { text: 'RIR' }), h('span', {})),
@@ -491,12 +517,21 @@ function itemCard(workout, item, index) {
 async function planSetType(item, set) {
   const v = await choiceSheet({ title: 'Set type', options: [
     ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
-    { label: 'Rest timer after this set', sub: set.rest != null ? restText(set.rest) : 'Optional, set one just for this set', value: '__rest' },
+    { label: 'Rest timer after this set', sub: set.rest != null ? restText(set.rest) : 'Not a set type. Sets a rest time for this set only.', value: '__rest', accent: true, icon: 'timer' },
   ] });
-  if (v === '__rest') {
-    const r = await pickRest({ title: 'Rest after this set', current: set.rest, inherit: item.rest, inheritLabel: item.rest != null ? 'Same as the exercise' : 'Use the default' });
-    if (r) { if (r.sec == null) delete set.rest; else set.rest = r.sec; S.touch(); nav.refresh(); }
-  } else if (v) { set.type = v; S.touch(); nav.refresh(); }
+  if (v === '__rest') await planSetRest(item, set);
+  else if (v) { set.type = v; S.touch(); nav.refresh(); }
+}
+
+/** The little line under a set that has its own rest time. */
+export const setRestNote = (sec, onclick) => {
+  if (sec == null) return null;
+  const text = sec === 0 ? 'No rest timer after this set' : `Rest ${restText(sec)} after this set`;
+  return h('button', { class: 'set-rest', 'aria-label': text + '. Change', onclick }, icon('timer', 13), h('span', { text }));
+};
+async function planSetRest(item, set) {
+  const r = await pickRest({ title: 'Rest after this set', current: set.rest, inherit: item.rest });
+  if (r) { if (r.sec == null) delete set.rest; else set.rest = r.sec; S.touch(); nav.refresh(); }
 }
 
 const restChip = (text, onclick) => (text ? h('button', { class: 'rest-chip', 'aria-label': text + '. Change', onclick }, icon('timer', 14), h('span', { text })) : null);

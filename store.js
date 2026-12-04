@@ -486,6 +486,16 @@ export function setFolderHidden(id, on) { const f = folderById(id); if (f) { if 
 export function setFolderCollapsed(id, on) { const f = folderById(id); if (f) { if (on) f.collapsed = true; else delete f.collapsed; touch(); } }
 export function moveRoutineToFolder(id, folderId) { const r = routineById(id); if (!r) return; if (folderId && folderById(folderId)) r.folderId = folderId; else delete r.folderId; touch(); }
 export function setRoutineHidden(id, on) { const r = routineById(id); if (!r) return; if (on) r.hidden = true; else delete r.hidden; touch(); }
+/** Put the given programmes in the given order, keeping every other programme where it is. */
+export function reorderRoutines(ids) {
+  const set = new Set(ids);
+  const slots = data.routines.map((r, i) => (set.has(r.id) ? i : -1)).filter((i) => i >= 0);
+  const by = new Map(data.routines.map((r) => [r.id, r]));
+  const next = ids.map((id) => by.get(id)).filter(Boolean);
+  if (next.length !== slots.length) return;
+  slots.forEach((pos, k) => { data.routines[pos] = next[k]; });
+  touch();
+}
 export function setRoutineGoal(id, text) { const r = routineById(id); if (!r) return; const t = String(text || '').trim().slice(0, 240); if (t) r.goal = t; else delete r.goal; touch(); }
 export function renameRoutine(id, name) { const r = routineById(id); r.name = norm(name) || r.name; touch(); }
 export function deleteRoutine(id) { data.routines = data.routines.filter((r) => r.id !== id); touch(); }
