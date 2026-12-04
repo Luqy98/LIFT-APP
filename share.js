@@ -25,12 +25,14 @@ export function programmeToFile(routine) {
         ...(w.equipment ? { equipment: w.equipment } : {}),
         items: w.items.map((it) => ({
           exercise: S.exerciseName(it.exerciseId),
+          ...(it.rest != null ? { rest: it.rest } : {}),
           ...(it.notes && (it.notes.cues || it.notes.general) ? { notes: { ...(it.notes.cues ? { cues: it.notes.cues } : {}), ...(it.notes.general ? { general: it.notes.general } : {}) } } : {}),
           sets: it.sets.map((s) => ({
             ...(s.type && s.type !== 'normal' ? { type: s.type } : {}),
             reps: s.reps ?? '',
             ...(s.weight != null ? { weight: s.weight } : {}),
             ...(s.rir ? { rir: s.rir } : {}),
+            ...(s.rest != null ? { rest: s.rest } : {}),
           })),
         })),
       })),
@@ -143,6 +145,7 @@ export function buildClaudeFile({ detailWeeks = 12 } = {}) {
     `- **sets**: one object per set. **type** is one of: ${SET_TYPES.map((t) => `\`${t.id}\` (${t.hint.toLowerCase()})`).join(', ')}. Omit type for normal sets.`,
     `- **reps**: text. A single number (\`"5"\`) or a range (\`"8-10"\`, the app pre-fills the lower number). For \`hold\` sets reps are seconds.`,
     `- **weight**: optional kg target. Usually leave it out: the app shows last time's numbers for the same workout.`,
+    `- **rest**: optional rest timer in whole seconds, on an item or on a set (\`0\` = no timer for it).`,
     `- **rir**: optional target reps in reserve as text, max 3 characters (\`"2"\`, \`"1-2"\`, \`"0"\`).`,
     `- **slot**: workouts with the same slot (or, if no slot, the same name) in different weeks are the same workout repeated, so the app compares them week to week. Use the same slot for "Monday" in every week.`,
     `- **color**: 0–${WORKOUT_COLORS.length - 1} (${WORKOUT_COLORS.join(', ')}).`,

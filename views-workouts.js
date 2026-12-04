@@ -9,9 +9,10 @@ import { pickMovement } from './picker.js';
 import { deliver } from './backup.js';
 import { programmeToFile, programmeFileName } from './share.js';
 import { openReorder } from './views-reorder.js';
+import { pickRest, restChipText, restText } from './rest-pick.js';
 import { startWorkout, historyContent, sessionView, movementHistoryView } from './views-session.js';
 
-const ui = { seg: 'programmes' };
+const ui = { seg: 'programmes', showHidden: false };
 
 const notFound = (what) => ({ title: what, content: emptyState('Not found', 'This item no longer exists. Go back and pick another.') });
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -44,14 +45,91 @@ function routinesContent() {
         h('button', { class: 'btn btn-primary btn-pill', onclick: newRoutine }, icon('plus', 18), h('span', { text: 'Create' })),
         h('button', { class: 'btn btn-pill btn-outline', onclick: importProgrammeFile }, icon('import', 18), h('span', { text: 'Import' }))));
   }
-  return [h('div', { class: 'list' }, S.data.routines.map((r) => {
+  const hiddenCount = S.data.folders.filter((f) => f.hidden).length + S.data.routines.filter((r) => r.hidden && !S.folderById(r.folderId)?.hidden).length;
+  const showing = (r) => ui.showHidden || !isHidden(r);
+  const card = (r) => {
     const p = routineProgress(r);
-    return h('div', { class: 'row-card' },
+    return h('div', { class: 'row-card' + (r.hidden ? ' is-hidden-item' : '') },
       h('button', { class: 'row-main row-btn', onclick: () => nav.push(routineView, { routineId: r.id }) },
-        h('span', { class: 'row-title', text: r.name }),
+        h('span', { class: 'row-title' }, h('span', { text: r.name }), r.hidden ? h('span', { class: 'tag-hidden', text: 'Hidden' }) : null),
         h('span', { class: 'row-sub', text: `${plural(r.weeks.length, 'week')} · ${plural(p.total, 'workout')}${p.total ? ` · ${p.done} done` : ''}` })),
       iconBtn('more', `Options for ${r.name}`, () => routineMenu(r)));
-  })), h('button', { class: 'btn btn-block btn-ghost', onclick: importProgrammeFile }, icon('plus', 18), h('span', { text: 'Import programme' }))];
+  };
+  const out = [];
+  for (const f of S.data.folders) {
+    if (f.hidden && !ui.showHidden) continue;
+    const inside = S.data.routines.filter((r) => r.folderId === f.id);
+    const shown = inside.filter((r) => ui.showHidden || !r.hidden);
+    if (!shown.length && inside.length && !ui.showHidden) continue; // everything inside is hidden
+    out.push(h('section', { class: 'folder' + (f.hidden ? ' is-hidden-item' : '') },
+      h('div', { class: 'folder-head' },
+        h('button', { class: 'folder-toggle', 'aria-expanded': String(!f.collapsed), 'aria-label': `${f.name}, ${plural(shown.length, 'programme')}. ${f.collapsed ? 'Expand' : 'Collapse'}`,
+          onclick: () => { S.setFolderCollapsed(f.id, !f.collapsed); nav.refresh(); } },
+        icon(f.collapsed ? 'right' : 'down', 16),
+        h('span', { class: 'folder-name', text: f.name }),
+        f.hidden ? h('span', { class: 'tag-hidden', text: 'Hidden' }) : null,
+        h('span', { class: 'folder-count', text: String(shown.length) })),
+        iconBtn('more', `Options for folder ${f.name}`, () => folderMenu(f))),
+      f.collapsed ? null : h('div', { class: 'list folder-list' }, shown.length ? shown.map(card) : h('p', { class: 'folder-empty', text: 'Empty. Use a programme’s ⋯ menu → Move to folder.' }))));
+  }
+  const loose = S.data.routines.filter((r) => (!r.folderId || !S.folderById(r.folderId)) && showing(r));
+  if (loose.length) out.push(h('div', { class: 'list' }, loose.map(card)));
+  if (!out.length) out.push(h('p', { class: 'hint', text: 'Everything here is hidden.' }));
+  const foot = [
+    h('button', { class: 'btn btn-block btn-ghost', onclick: importProgrammeFile }, icon('plus', 18), h('span', { text: 'Import programme' })),
+    h('button', { class: 'btn btn-block btn-ghost', onclick: newFolder }, icon('plus', 18), h('span', { text: 'New folder' })),
+  ];
+  if (hiddenCount) foot.push(h('button', { class: 'btn btn-block btn-ghost', 'aria-pressed': String(!!ui.showHidden), onclick: () => { ui.showHidden = !ui.showHidden; nav.refresh(); } }, h('span', { text: ui.showHidden ? 'Hide hidden items again' : `Show hidden (${hiddenCount})` })));
+  return [...out, ...foot];
+}
+
+/** A programme is hidden by itself, or by sitting in a hidden folder. */
+const isHidden = (r) => !!r.hidden || !!(r.folderId && S.folderById(r.folderId)?.hidden);
+
+async function newFolder() {
+  const v = await formDialog({ title: 'New folder', fields: [{ key: 'name', label: 'Folder name', placeholder: 'e.g. Old blocks', capitalize: 'words' }], ok: 'Create', validate: (x) => (!x.name.trim() ? 'Give the folder a name.' : null) });
+  if (!v) return null;
+  const f = S.addFolder(v.name);
+  nav.refresh();
+  return f;
+}
+
+async function folderMenu(f) {
+  const v = await choiceSheet({
+    title: f.name,
+    options: [
+      { label: 'Rename folder', value: 'rename' },
+      { label: f.hidden ? 'Unhide folder' : 'Hide folder', value: 'hide', sub: f.hidden ? 'Show it in the list again' : 'Hides it and everything inside from this list' },
+      { label: 'Delete folder', value: 'del', danger: true, sub: 'Programmes inside are kept and move out of the folder' },
+    ],
+  });
+  if (v === 'rename') {
+    const x = await formDialog({ title: 'Rename folder', fields: [{ key: 'name', label: 'Folder name', value: f.name, capitalize: 'words' }], validate: (g) => (!g.name.trim() ? 'Name can’t be empty.' : null) });
+    if (x) { S.renameFolder(f.id, x.name); nav.refresh(); }
+  } else if (v === 'hide') {
+    S.setFolderHidden(f.id, !f.hidden);
+    if (!f.hidden) { /* unhidden */ } else toast('Folder hidden. “Show hidden” at the bottom brings it back.');
+    nav.refresh();
+  } else if (v === 'del') {
+    if (await confirmDialog({ title: `Delete folder “${f.name}”?`, message: 'Only the folder goes. Its programmes stay in your list.', ok: 'Delete folder', danger: true })) { S.deleteFolder(f.id); nav.refresh(); }
+  }
+}
+
+async function moveToFolder(r) {
+  const v = await choiceSheet({
+    title: 'Move to folder',
+    options: [
+      { label: 'No folder', value: '__none', selected: !r.folderId || !S.folderById(r.folderId) },
+      ...S.data.folders.map((f) => ({ label: f.name, value: f.id, selected: r.folderId === f.id })),
+      { label: 'New folder…', value: '__new' },
+    ],
+  });
+  if (!v) return;
+  if (v === '__new') {
+    const f = await newFolder();
+    if (f) S.moveRoutineToFolder(r.id, f.id);
+  } else S.moveRoutineToFolder(r.id, v === '__none' ? null : v);
+  nav.refresh();
 }
 
 /** Adds a programme from a .json plan file. Your other programmes, logs and settings are not touched. */
@@ -141,6 +219,8 @@ async function routineMenu(r, thenPop = false) {
     title: r.name,
     options: [
       { label: 'Rename', value: 'rename' },
+      { label: 'Move to folder', value: 'move', sub: S.folderById(r.folderId)?.name || 'Not in a folder' },
+      { label: r.hidden ? 'Unhide programme' : 'Hide programme', value: 'hide', sub: r.hidden ? 'Show it in the list again' : 'Keeps everything, just out of the list' },
       { label: 'Duplicate programme', value: 'dup', sub: 'Copies every week and workout. History starts fresh.' },
       { label: 'Export programme', value: 'export', sub: 'Save or send the plan as a file. No logs included.' },
       { label: 'Delete programme', value: 'del', danger: true },
@@ -149,6 +229,13 @@ async function routineMenu(r, thenPop = false) {
   if (v === 'rename') {
     const x = await formDialog({ title: 'Rename programme', fields: [{ key: 'name', label: 'Programme name', value: r.name, capitalize: 'words' }], validate: (f) => (!f.name.trim() ? 'Name can’t be empty.' : null) });
     if (x) { S.renameRoutine(r.id, x.name); nav.refresh(); }
+  } else if (v === 'move') {
+    await moveToFolder(r);
+    if (thenPop) nav.refresh();
+  } else if (v === 'hide') {
+    S.setRoutineHidden(r.id, !r.hidden);
+    if (r.hidden) toast('Programme hidden. “Show hidden” at the bottom of Programmes brings it back.');
+    if (thenPop) nav.pop(); else nav.refresh();
   } else if (v === 'export') {
     await exportProgramme(r);
   } else if (v === 'dup') {
@@ -389,20 +476,35 @@ function itemCard(workout, item, index) {
       h('span', { class: 'art-tile art-sm', 'aria-hidden': 'true' }, exerciseArt(ex?.name || '', 28)),
       h('button', { class: 'entry-name', text: ex?.name || 'Deleted exercise', onclick: () => itemMenu(workout, item, index) }),
       iconBtn('more', 'Exercise options', () => itemMenu(workout, item, index))),
+    restChip(restChipText(item.rest, item.sets, 'rest'), () => editItemRest(item)),
     notesList(item, () => S.touch(), () => nav.refresh()),
     h('div', { class: 'sets' },
       h('div', { class: 'srow srow-plan srow-head' }, h('span', { text: 'Set' }), h('span', { text: 'Reps' }), h('span', { text: 'Kg' }), h('span', { text: 'RIR' }), h('span', {})),
       rows),
     h('button', { class: 'btn btn-block btn-ghost btn-add', text: '+ Add set', onclick: () => {
       const last = item.sets[item.sets.length - 1];
-      item.sets.push(S.mkSet({ type: last?.type || 'normal', reps: last?.reps ?? '', weight: last?.weight ?? null, ...(last?.rir ? { rir: last.rir } : {}) }));
+      item.sets.push(S.mkSet({ type: last?.type || 'normal', reps: last?.reps ?? '', weight: last?.weight ?? null, ...(last?.rir ? { rir: last.rir } : {}), ...(last?.rest != null ? { rest: last.rest } : {}) }));
       S.touch(); nav.refresh();
     } }));
 }
 
 async function planSetType(item, set) {
-  const v = await choiceSheet({ title: 'Set type', options: SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })) });
-  if (v) { set.type = v; S.touch(); nav.refresh(); }
+  const v = await choiceSheet({ title: 'Set type', options: [
+    ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
+    { label: 'Rest timer after this set', sub: set.rest != null ? restText(set.rest) : 'Optional, set one just for this set', value: '__rest' },
+  ] });
+  if (v === '__rest') {
+    const r = await pickRest({ title: 'Rest after this set', current: set.rest, inherit: item.rest, inheritLabel: item.rest != null ? 'Same as the exercise' : 'Use the default' });
+    if (r) { if (r.sec == null) delete set.rest; else set.rest = r.sec; S.touch(); nav.refresh(); }
+  } else if (v) { set.type = v; S.touch(); nav.refresh(); }
+}
+
+const restChip = (text, onclick) => (text ? h('button', { class: 'rest-chip', 'aria-label': text + '. Change', onclick }, icon('timer', 14), h('span', { text })) : null);
+async function editItemRest(item) {
+  const r = await pickRest({ title: 'Rest timer for this exercise', current: item.rest });
+  if (!r) return;
+  if (r.sec == null) delete item.rest; else item.rest = r.sec;
+  S.touch(); nav.refresh();
 }
 
 async function itemMenu(workout, item, index) {
@@ -412,6 +514,7 @@ async function itemMenu(workout, item, index) {
     options: [
       ...(canAddNote(item) ? [{ label: 'Add note', value: 'note', sub: 'Lifting cues or a general note' }] : []),
       { label: 'History in this workout', value: 'history' },
+      { label: 'Rest timer', value: 'rest', sub: item.rest != null ? restText(item.rest) : 'Optional, starts when you tick a set' },
       { label: 'Replace exercise', value: 'replace' },
       ...(workout.items.length > 1 ? [{ label: 'Reorder exercises', value: 'reorder', sub: 'Drag them into a new order' }] : []),
       { label: 'Remove from workout', value: 'remove', danger: true },
@@ -419,6 +522,7 @@ async function itemMenu(workout, item, index) {
   });
   if (v === 'note') await addNote(item, () => S.touch(), () => nav.refresh());
   else if (v === 'history') nav.push(movementHistoryView, { exerciseId: item.exerciseId, slotId: workout.slotId });
+  else if (v === 'rest') await editItemRest(item);
   else if (v === 'replace') {
     const id = await pickMovement({ title: 'Replace with' });
     if (id) { item.exerciseId = id; S.touch(); nav.refresh(); }

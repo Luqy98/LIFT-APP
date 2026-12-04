@@ -51,9 +51,9 @@ function detail(n, pk, sk) {
     if (k === 'fa') {
       const FLEX = ['Flexor Carpi Radialis', 'Flexor Carpi Ulnaris', 'Palmaris Longus'];
       if (is(/sulek/)) return put(role, ...FLEX, 'Flexor Digitorum Superficialis');
-      if (is(/reverse wrist/)) return put(role, 'Wrist Extensors');
+      if (is(/reverse wrist|wrist extension/)) return put(role, 'Wrist Extensors');
       if (is(/forearm roller/)) return put(role, ...FLEX, 'Wrist Extensors');
-      if (is(/wrist curl/)) { put(role, ...FLEX); return put('secondary', 'Flexor Digitorum Superficialis'); }
+      if (is(/wrist curl|wrist flexion/)) { put(role, ...FLEX); return put('secondary', 'Flexor Digitorum Superficialis'); }
       if (is(/reverse curl/)) return put(role, 'Brachioradialis', 'Wrist Extensors');
       if (is(/hammer|zottman/)) return put(role, 'Brachioradialis');
       put(role, 'Flexor Digitorum Superficialis');   // grip
@@ -142,7 +142,7 @@ const RULES = [
   [/skull|triceps|tricep|pushdown|push down|kickback \(dumbbell\)|single-arm kickback|overhead extension|overhead triceps|extension \(neutral|jm|rope overhead/, 'tri', ''],
   // --- forearms and carries ---
   [/sulek/, 'fa', 'bi'],
-  [/wrist curl|forearm roller|plate pinch|dead hang/, 'fa', ''],
+  [/wrist curl|wrist flexion|wrist extension|forearm roller|plate pinch|dead hang/, 'fa', ''],
   [/suitcase/, 'ob fa', 'tr ab gl'],
   [/overhead carry/, 'fd tr', 'ab ob fa rc'],
   [/waiter/, 'rc fd', 'fa tr ab'],

@@ -11,6 +11,7 @@ import { pickMovement } from './picker.js';
 import { exerciseArt } from './art.js';
 import { notesList, addNote, canAddNote, editFreeNote } from './notes.js';
 import { workoutView } from './views-workouts.js';
+import { pickRest, restChipText, restText } from './rest-pick.js';
 
 // ---- Rest timer (kept across re-renders) --------------------------------------
 import { startRest, adjustRest, clearRest, getRest } from './live.js';
@@ -138,6 +139,7 @@ function entryCard(s, entry, index, prev, active) {
       h('button', { class: 'entry-name', onclick: () => entryMenu(s, entry, index), text: name }),
       h('button', { class: 'btn btn-sm btn-ghost', 'aria-label': `History of ${name} in this workout`, onclick: () => nav.push(movementHistoryView, { exerciseId: entry.exerciseId, slotId: s.slotId }) },
         icon('history', 18), h('span', { text: 'History' }))),
+    (() => { const t = restChipText(entry.rest, entry.sets, 'trest'); return t ? h('button', { class: 'rest-chip', 'aria-label': t + '. Change', onclick: () => editEntryRest(s, entry) }, icon('timer', 14), h('span', { text: t })) : null; })(),
     notesList(entry, () => S.touchSession(s), () => nav.refresh()),
     s.deload ? deloadHint(entry.exerciseId) : null,
     entry.sets.some((x) => x.trir) ? h('div', { class: 'entry-rir', text: 'Target RIR: ' + entry.sets.map((x) => x.trir || '–').join(' · ') }) : null,
@@ -182,7 +184,7 @@ function setRow(s, entry, set, idx, prevSets, active, label) {
           if (set.reps == null) { toast('Enter the reps first'); return; }
           if (set.weight == null) set.weight = 0; // bodyweight
           set.done = true;
-          if (active) startRest();
+          if (active) startRest({ sec: set.trest ?? entry.rest });
         } else set.done = false;
         S.touchSession(s);
         nav.refresh();
@@ -195,14 +197,28 @@ async function setMenu(s, entry, set) {
     title: 'Set type',
     options: [
       ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
+      { label: 'Rest timer after this set', sub: set.trest != null ? restText(set.trest) : 'Optional, set one just for this set', value: '__rest' },
       { label: 'Delete this set', value: '__delete', danger: true },
     ],
   });
   if (!v) return;
+  if (v === '__rest') {
+    const r = await pickRest({ title: 'Rest after this set', current: set.trest, inherit: entry.rest, inheritLabel: entry.rest != null ? 'Same as the exercise' : 'Use the default' });
+    if (!r) return;
+    if (r.sec == null) delete set.trest; else set.trest = r.sec;
+    S.touchSession(s); nav.refresh(); return;
+  }
   if (v === '__delete') entry.sets = entry.sets.filter((x) => x !== set);
   else set.type = v;
   S.touchSession(s);
   nav.refresh();
+}
+
+async function editEntryRest(s, entry) {
+  const r = await pickRest({ title: 'Rest timer for this exercise', current: entry.rest });
+  if (!r) return;
+  if (r.sec == null) delete entry.rest; else entry.rest = r.sec;
+  S.touchSession(s); nav.refresh();
 }
 
 async function entryMenu(s, entry, index) {
@@ -211,6 +227,7 @@ async function entryMenu(s, entry, index) {
     options: [
       ...(canAddNote(entry) ? [{ label: 'Add note', value: 'note', sub: 'Lifting cues or a general note' }] : []),
       { label: 'History in this workout', value: 'history' },
+      { label: 'Rest timer', value: 'rest', sub: entry.rest != null ? restText(entry.rest) : 'Optional, starts when you tick a set' },
       { label: 'Replace exercise', value: 'replace' },
       ...(s.entries.length > 1 ? [{ label: 'Reorder exercises', value: 'reorder', sub: 'Drag them into a new order' }] : []),
       { label: 'Remove from this workout', value: 'remove', danger: true },
@@ -219,6 +236,7 @@ async function entryMenu(s, entry, index) {
   if (!v) return;
   if (v === 'note') await addNote(entry, () => S.touchSession(s), () => nav.refresh());
   else if (v === 'history') nav.push(movementHistoryView, { exerciseId: entry.exerciseId, slotId: s.slotId });
+  else if (v === 'rest') await editEntryRest(s, entry);
   else if (v === 'replace') {
     const id = await pickMovement({ title: 'Replace with' });
     if (!id) return;

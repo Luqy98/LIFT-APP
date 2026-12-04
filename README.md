@@ -348,3 +348,9 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.42.1
 - Renamed Rear Delt Row (Cable) to Seated Cable Row (Wide-grip), with a new picture. Your history, targets and programmes stay attached. New libraries get it under the new name.
 - Its target muscles are now Mid Back and Lats, with Rear Delts, Upper Traps, Biceps and Forearms as secondary. If you had set your own muscles on this exercise, those are kept.
+
+## 2.43.0
+- **New exercises:** Wrist Flexion - Cable (Straight Bar) and Wrist Extension - Cable (Handle), with pictures. Both train the forearms.
+- **Optional rest timers.** Nothing new shows until you use it. On an exercise's ⋮ menu choose Rest timer (30 s to 5 min, or No timer) and ticking any of its sets starts that countdown instead of the default. A set's type sheet has "Rest timer after this set" for one-off overrides. A small chip appears on the exercise only once a timer is set. Works in plans and while logging, and is included in exported programmes.
+- **Programme folders.** New folder on the Programmes page; move a programme with ⋮ → Move to folder. Folders collapse and can be renamed. Deleting a folder keeps its programmes.
+- **Hide programmes and folders.** ⋮ → Hide. Hidden items leave the list; a Show hidden button at the bottom brings them back to unhide. Nothing is deleted.

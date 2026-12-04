@@ -65,9 +65,9 @@ function plan() {
 
 /** Ticking a set starts (or restarts) the rest timer, replacing any running one. Manual starts from the
  *  rest timer card use the same length, falling back to 90 s if automatic rest is switched off. */
-export function startRest({ manual = false } = {}) {
+export function startRest({ manual = false, sec: over } = {}) {
   clearRest();
-  let sec = S.data.settings.restSec;
+  let sec = !manual && Number.isFinite(over) ? over : S.data.settings.restSec;
   if (!(sec > 0)) { if (!manual) return; sec = 90; }
   rest = { end: Date.now() + sec * 1000, bell: null, rung: false };
   plan();

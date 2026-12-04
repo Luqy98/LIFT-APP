@@ -158,6 +158,7 @@ function migrate() {
     for (const t of data.targets || []) if (t.reachedAt) data.achievements.push({ id: uid(), targetId: t.id, exerciseId: t.exerciseId, name: exerciseName(t.exerciseId), kg: t.kg, reachedKg: t.reachedKg, date: t.reachedAt });
     planChanged = true;
   }
+  if (!Array.isArray(data.folders)) { data.folders = []; planChanged = true; }
   if (!Array.isArray(data.targets)) { data.targets = []; planChanged = true; }
   if (!Array.isArray(data.bulletin)) { data.bulletin = []; planChanged = true; }
   const have = new Set(data.exercises.map((e) => norm(e.name).toLowerCase()));
@@ -411,6 +412,8 @@ export function removeExercise(id) {
 export function restoreExercise(id) { exerciseById(id).archived = false; touch(); }
 
 // ---- Plan: routines, weeks, workouts, exercises, sets ----------------------
+/** A rest length in whole seconds (0 = no timer) from imported data, or null. */
+const restSecs = (v) => { const n = typeof v === 'number' ? v : NaN; return Number.isInteger(n) && n >= 0 && n <= 1800 ? n : null; };
 export const mkSet = (o = {}) => ({ id: uid(), type: 'normal', reps: '', weight: null, ...o });
 export const mkItem = (exerciseId) => ({ id: uid(), exerciseId, sets: [mkSet({ reps: '10' }), mkSet({ reps: '10' }), mkSet({ reps: '10' })] });
 const mkWorkout = (name, color = 0, slotId = uid()) => ({ id: uid(), slotId, name, color, items: [] });
@@ -418,7 +421,7 @@ const mkWeek = (name) => ({ id: uid(), name, workouts: [] });
 
 const cloneWorkout = (w, keepSlot) => ({
   id: uid(), slotId: keepSlot ? w.slotId : uid(), name: w.name, color: w.color ?? 0, ...(w.note ? { note: w.note } : {}), ...(w.equipment ? { equipment: w.equipment } : {}),
-  items: w.items.map((it) => ({ id: uid(), exerciseId: it.exerciseId, ...(it.notes ? { notes: { ...it.notes } } : {}), sets: it.sets.map((s) => ({ ...s, id: uid() })) })),
+  items: w.items.map((it) => ({ id: uid(), exerciseId: it.exerciseId, ...(it.rest != null ? { rest: it.rest } : {}), ...(it.notes ? { notes: { ...it.notes } } : {}), sets: it.sets.map((s) => ({ ...s, id: uid() })) })),
 });
 const cloneWeek = (wk, name, keepSlots) => ({ id: uid(), name, ...(wk.note ? { note: wk.note } : {}), workouts: wk.workouts.map((w) => cloneWorkout(w, keepSlots)) });
 
@@ -473,6 +476,16 @@ export function addRoutine(name, { weeks = 0, perWeek = 0 } = {}) {
   touch();
   return r;
 }
+// ---- Programme folders and hiding (display only; nothing about the plan or logs changes) ----
+export const folderById = (id) => data.folders.find((f) => f.id === id);
+export function addFolder(name) { const f = { id: uid(), name: norm(name) || 'New folder' }; data.folders.push(f); touch(); return f; }
+export function renameFolder(id, name) { const f = folderById(id); if (f) { f.name = norm(name) || f.name; touch(); } }
+/** Deleting a folder keeps its programmes: they simply move out of it. */
+export function deleteFolder(id) { for (const r of data.routines) if (r.folderId === id) delete r.folderId; data.folders = data.folders.filter((f) => f.id !== id); touch(); }
+export function setFolderHidden(id, on) { const f = folderById(id); if (f) { if (on) f.hidden = true; else delete f.hidden; touch(); } }
+export function setFolderCollapsed(id, on) { const f = folderById(id); if (f) { if (on) f.collapsed = true; else delete f.collapsed; touch(); } }
+export function moveRoutineToFolder(id, folderId) { const r = routineById(id); if (!r) return; if (folderId && folderById(folderId)) r.folderId = folderId; else delete r.folderId; touch(); }
+export function setRoutineHidden(id, on) { const r = routineById(id); if (!r) return; if (on) r.hidden = true; else delete r.hidden; touch(); }
 export function setRoutineGoal(id, text) { const r = routineById(id); if (!r) return; const t = String(text || '').trim().slice(0, 240); if (t) r.goal = t; else delete r.goal; touch(); }
 export function renameRoutine(id, name) { const r = routineById(id); r.name = norm(name) || r.name; touch(); }
 export function deleteRoutine(id) { data.routines = data.routines.filter((r) => r.id !== id); touch(); }
@@ -480,7 +493,7 @@ export function duplicateRoutine(id) {
   const r = routineById(id);
   const slotMap = new Map();
   const copy = {
-    id: uid(), name: r.name + ' (copy)', createdAt: now(), ...(r.goal ? { goal: r.goal } : {}),
+    id: uid(), name: r.name + ' (copy)', createdAt: now(), ...(r.goal ? { goal: r.goal } : {}), ...(r.folderId ? { folderId: r.folderId } : {}),
     weeks: r.weeks.map((wk) => ({
       id: uid(), name: wk.name, ...(wk.note ? { note: wk.note } : {}),
       workouts: wk.workouts.map((w) => {
@@ -586,12 +599,13 @@ export function importProgramme(p) {
         const ex = exerciseForImport(str(it && it.exercise, 80));
         if (!ex) continue;
         const item = { id: uid(), exerciseId: ex.id, sets: [] };
+        const ir = restSecs(it.rest); if (ir != null) item.rest = ir;
         const cues = str(it.notes && it.notes.cues), general = str(it.notes && it.notes.general);
         if (cues || general) item.notes = { ...(cues ? { cues } : {}), ...(general ? { general } : {}) };
         for (const s of (Array.isArray(it.sets) ? it.sets : [])) {
           const wt = s.weight == null || s.weight === '' ? null : Number(s.weight);
           const rir = str(s.rir, 3);
-          item.sets.push(mkSet({ type: SET_IDS.has(s.type) ? s.type : 'normal', reps: str(s.reps, 12), weight: Number.isFinite(wt) ? wt : null, ...(rir ? { rir } : {}) }));
+          item.sets.push(mkSet({ type: SET_IDS.has(s.type) ? s.type : 'normal', reps: str(s.reps, 12), weight: Number.isFinite(wt) ? wt : null, ...(rir ? { rir } : {}), ...(restSecs(s.rest) != null ? { rest: restSecs(s.rest) } : {}) }));
         }
         wo.items.push(item);
       }
@@ -707,8 +721,8 @@ export function startSession(workoutId) {
     ...(workout.note ? { planNote: workout.note } : {}),
     ...(workout.equipment ? { equipment: workout.equipment } : {}),
     entries: workout.items.map((it) => ({
-      id: uid(), exerciseId: it.exerciseId, exerciseName: exerciseName(it.exerciseId), notes: it.notes ? { ...it.notes } : {},
-      sets: it.sets.map((p) => ({ id: uid(), type: p.type, weight: null, reps: null, done: false, tw: p.weight ?? null, tr: p.reps ?? '', ...(p.rir ? { trir: p.rir } : {}) })),
+      id: uid(), exerciseId: it.exerciseId, exerciseName: exerciseName(it.exerciseId), notes: it.notes ? { ...it.notes } : {}, ...(it.rest != null ? { rest: it.rest } : {}),
+      sets: it.sets.map((p) => ({ id: uid(), type: p.type, weight: null, reps: null, done: false, tw: p.weight ?? null, tr: p.reps ?? '', ...(p.rir ? { trir: p.rir } : {}), ...(p.rest != null ? { trest: p.rest } : {}) })),
     })),
   };
   if (s.deload) applyDeloadWeights(s);
@@ -841,7 +855,7 @@ export function addEntry(s, exerciseId) {
 }
 export function addSessionSet(s, entry) {
   const last = entry.sets[entry.sets.length - 1];
-  const set = { id: uid(), type: last?.type || 'normal', weight: null, reps: null, done: false, tw: last?.tw ?? null, tr: last?.tr ?? '', ...(last?.trir ? { trir: last.trir } : {}) };
+  const set = { id: uid(), type: last?.type || 'normal', weight: null, reps: null, done: false, tw: last?.tw ?? null, tr: last?.tr ?? '', ...(last?.trir ? { trir: last.trir } : {}), ...(last?.trest != null ? { trest: last.trest } : {}) };
   entry.sets.push(set);
   if (s.deload) applyDeloadWeights(s, [{ exerciseId: entry.exerciseId, sets: [set] }]);
   touchSession(s);
