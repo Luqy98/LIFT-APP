@@ -318,7 +318,7 @@ button.row-card .row-main { padding: 0; }
 /* ---- Sheets, dialogs, toasts ---- */
 .backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.55); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s ease-out; }
 .sheet {
-  width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto; background: var(--surface);
+  width: 100%; max-width: 560px; max-height: 88dvh; overflow: hidden; background: var(--surface);
   border-radius: 20px 20px 0 0; padding: 8px 16px calc(var(--sab) + 16px); box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 12px; animation: rise 0.18s ease-out;
 }
@@ -1122,3 +1122,11 @@ img, svg, canvas { -webkit-user-drag: none; }
 /* "Rest timer after this set" in the set-type sheet: set apart from the set types */
 .choice.is-accent { margin: 10px 0 12px; padding: 10px 12px; border-top: 0; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent); }
 .choice.is-accent .choice-label { color: var(--accent); }
+
+/* Pop-ups: title locked at the top, options scroll in the middle, Cancel (and pinned options) locked at the bottom */
+.sheet-head { display: flex; flex-direction: column; gap: 14px; flex: none; }
+.sheet-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.sheet-picker > .sheet-body > .picker, .sheet-picker > .sheet-body > .choice-search-wrap { flex: 1 1 auto; min-height: 0; }
+.sheet-foot { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.sheet-foot .choice.is-accent { margin: 0; }
+.choice.is-accent { margin: 0; }

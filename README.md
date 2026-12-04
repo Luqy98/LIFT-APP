@@ -360,3 +360,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 - **Rest shown under the set.** A set with its own rest time gets a small line under it ("Rest 1:15 after this set"). Tap it to change it. No countdown, it's just a reminder.
 - "Rest timer after this set" is now highlighted in the set-type sheet so it reads as a separate option from the set types.
 - **Cleaner Programmes page.** Folders are now clearly folders (folder icon, tinted box with a count, programmes inside). The extra buttons are gone: the + at the top has New programme, New folder, Import, and Reorder programmes / folders. A folder's ⋮ menu can reorder just its programmes. "Show hidden" is a quiet link at the bottom that only appears when something is hidden.
+
+## 2.44.1
+- **Pop-up menus keep their header in place.** The title (and grab bar) now stay locked at the top of every pop-up while the options scroll underneath, instead of scrolling off. Cancel stays locked at the bottom too, and in the Set Type menu "Rest timer after this set" is locked beside it so it's always reachable.

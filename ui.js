@@ -163,7 +163,7 @@ function enableDragToClose(panel, backdrop, close) {
     const p = e.touches[0], mx = p.clientX - t.x, my = p.clientY - t.y;
     if (!t.on) {
       if (my < -8 || Math.abs(mx) > Math.abs(my) + 4 && Math.abs(mx) > 10) { t = null; return; } // scrolling up or sideways
-      if (my > 8 && panel.scrollTop <= 0) { t.on = true; begin(p.clientY - (my - 8)); } else return;
+      if (my > 8 && (panel.querySelector('.sheet-body')?.scrollTop || 0) <= 0) { t.on = true; begin(p.clientY - (my - 8)); } else return;
     }
     if (e.cancelable) e.preventDefault();
     track(p.clientY);
@@ -238,7 +238,7 @@ export function sortableList(rows, onChange) {
   return list;
 }
 
-export function sheet(content, { title: rawTitle, onClose, wide = false } = {}) {
+export function sheet(content, { title: rawTitle, onClose, wide = false, footer = null } = {}) {
   const title = rawTitle ? titleCase(rawTitle) : rawTitle;
   // Tapping the dim background only closes the sheet: it closes on the click itself (which the backdrop swallows), so the tap never reaches what's behind.
   let downOnBackdrop = false;
@@ -246,9 +246,12 @@ export function sheet(content, { title: rawTitle, onClose, wide = false } = {}) 
     onpointerdown: (e) => { downOnBackdrop = e.target === backdrop; },
     onclick: (e) => { if (e.target === backdrop && downOnBackdrop) { e.preventDefault(); e.stopPropagation(); close(); } downOnBackdrop = false; } });
   const panel = h('div', { class: 'sheet' + (wide ? ' sheet-wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' },
-    h('div', { class: 'sheet-grip' }),
-    title ? h('h2', { class: 'sheet-title', text: title }) : null,
-    content);
+    // The grip and title are locked at the top, the options scroll in the middle, and any footer (Cancel, etc.) is locked at the bottom.
+    h('div', { class: 'sheet-head' },
+      h('div', { class: 'sheet-grip' }),
+      title ? h('h2', { class: 'sheet-title', text: title }) : null),
+    h('div', { class: 'sheet-body' }, content),
+    footer ? h('div', { class: 'sheet-foot' }, footer) : null);
   backdrop.append(panel);
   layerRoot().append(backdrop);
   enableDragToClose(panel, backdrop, () => close());
@@ -341,26 +344,31 @@ export function choiceSheet({ title, message, options, cancel = true, compact = 
   return new Promise((resolve) => {
     let finished = false;
     const finish = (v) => { if (!finished) { finished = true; resolve(v); } };
-    const list = h('div', { class: 'choice-list' + (compact ? ' is-compact' : '') }, options.map((o) =>
-      h('button', {
-        class: 'choice' + (o.danger ? ' is-danger' : '') + (o.selected ? ' is-selected' : '') + (o.accent ? ' is-accent' : ''), disabled: o.disabled,
-        onclick: () => { finish(o.value); close(); },
-      },
-      h('span', { class: 'choice-main' }, h('span', { class: 'choice-label', text: o.label }), o.sub ? h('span', { class: 'choice-sub', text: o.sub }) : null),
-      o.selected ? icon('check', 20) : o.icon ? icon(o.icon, 20) : null)));
+    const mk = (o) => h('button', {
+      class: 'choice' + (o.danger ? ' is-danger' : '') + (o.selected ? ' is-selected' : '') + (o.accent ? ' is-accent' : ''), disabled: o.disabled,
+      onclick: () => { finish(o.value); close(); },
+    },
+    h('span', { class: 'choice-main' }, h('span', { class: 'choice-label', text: o.label }), o.sub ? h('span', { class: 'choice-sub', text: o.sub }) : null),
+    o.selected ? icon('check', 20) : o.icon ? icon(o.icon, 20) : null);
+    // Options marked accent (e.g. a rest timer) stay locked at the bottom beside Cancel instead of scrolling with the list.
+    const pinned = searchable ? [] : options.filter((o) => o.accent);
+    const scrolling = options.filter((o) => !pinned.includes(o));
+    const list = h('div', { class: 'choice-list' + (compact ? ' is-compact' : '') }, scrolling.map(mk));
     let search = null, none = null;
     if (searchable) {
       none = h('p', { class: 'choice-none', text: 'No exercises match that search.', hidden: true });
       search = h('input', { class: 'search', type: 'search', placeholder: 'Search exercises', 'aria-label': 'Search exercises', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
         oninput: () => {
           const q = search.value.trim().toLowerCase(); let shown = 0;
-          [...list.children].forEach((b, i) => { const ok = !q || options[i].label.toLowerCase().includes(q); b.hidden = !ok; if (ok) shown++; });
+          [...list.children].forEach((b, i) => { const ok = !q || scrolling[i].label.toLowerCase().includes(q); b.hidden = !ok; if (ok) shown++; });
           none.hidden = shown > 0; list.scrollTop = 0;
         } });
     }
-    const { close, panel } = sheet(h('div', { class: searchable ? 'choice-search-wrap' : '' }, message ? h('p', { class: 'sheet-msg', text: message }) : null, search, searchable ? h('div', { class: 'choice-scroll' }, list, none) : list,
-      cancel ? h('button', { class: 'btn btn-block', text: 'Cancel', onclick: () => { finish(null); close(); } }) : null),
-    { title, onClose: () => finish(null) });
+    const cancelBtn = cancel ? h('button', { class: 'btn btn-block', text: 'Cancel', onclick: () => { finish(null); close(); } }) : null;
+    const body = h('div', { class: searchable ? 'choice-search-wrap' : '' }, message ? h('p', { class: 'sheet-msg', text: message }) : null, search, searchable ? h('div', { class: 'choice-scroll' }, list, none) : list,
+      searchable ? cancelBtn : null);
+    const footer = searchable ? null : [...pinned.map(mk), cancelBtn].filter(Boolean);
+    const { close, panel } = sheet(body, { title, onClose: () => finish(null), footer: footer && footer.length ? footer : null });
     if (searchable) panel.classList.add('sheet-picker');
   });
 }
