@@ -205,7 +205,7 @@ async function setMenu(s, entry, set) {
     title: 'Set type',
     options: [
       ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
-      { label: 'Rest timer after this set', sub: set.trest != null ? restText(set.trest) : 'Not a set type. Sets a rest time for this set only.', value: '__rest', accent: true, icon: 'timer' },
+      { label: 'Rest timer after this set', sub: set.trest != null ? restText(set.trest) : 'Rest time for this set only', value: '__rest', accent: true, icon: 'timer' },
       { label: 'Delete this set', value: '__delete', danger: true },
     ],
   });

@@ -363,3 +363,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.44.1
 - **Pop-up menus keep their header in place.** The title (and grab bar) now stay locked at the top of every pop-up while the options scroll underneath, instead of scrolling off. Cancel stays locked at the bottom too, and in the Set Type menu "Rest timer after this set" is locked beside it so it's always reachable.
+
+## 2.44.2
+- Tidied the wording under "Rest timer after this set": it now just says "Rest time for this set only".

@@ -517,7 +517,7 @@ function itemCard(workout, item, index) {
 async function planSetType(item, set) {
   const v = await choiceSheet({ title: 'Set type', options: [
     ...SET_TYPES.map((t) => ({ label: t.label, sub: t.hint, value: t.id, selected: set.type === t.id })),
-    { label: 'Rest timer after this set', sub: set.rest != null ? restText(set.rest) : 'Not a set type. Sets a rest time for this set only.', value: '__rest', accent: true, icon: 'timer' },
+    { label: 'Rest timer after this set', sub: set.rest != null ? restText(set.rest) : 'Rest time for this set only', value: '__rest', accent: true, icon: 'timer' },
   ] });
   if (v === '__rest') await planSetRest(item, set);
   else if (v) { set.type = v; S.touch(); nav.refresh(); }
