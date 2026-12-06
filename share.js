@@ -61,7 +61,7 @@ function coarse(m) {
   return m; // Front/Side/Rear Delts, Rotator Cuff, Lats, Mid Back, Lower Back, Obliques, Hip Flexors, Glutes, Glute Medius, Adductors, Tibialis
 }
 const COARSE_ORDER = ['Chest', 'Front Delts', 'Side Delts', 'Rear Delts', 'Lats', 'Mid Back', 'Traps', 'Lower Back', 'Biceps', 'Triceps', 'Forearms',
-  'Quads', 'Hamstrings', 'Glutes', 'Glute Medius', 'Adductors', 'Calves', 'Abs', 'Obliques'];
+  'Quads', 'Hamstrings', 'Glutes', 'Glute Medius', 'Adductors', 'Calves', 'Abs', 'Obliques', 'Neck'];
 
 /** { coarseMuscle: 1 | 0.5 } for one exercise: primary counts 1 set, secondary half a set. */
 function creditFor(exerciseId) {

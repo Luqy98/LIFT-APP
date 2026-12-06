@@ -3,12 +3,12 @@ import { h, card, pickerField, sheet } from './ui.js';
 import * as S from './store.js';
 import * as nav from './nav.js';
 import { parseNum, fmt } from './calc.js';
-import { musclesOf, MUSCLES, MUSCLES_BY_GROUP, MUSCLE_HINTS } from './muscles.js';
+import { musclesOf, countsOnMap, MUSCLES, MUSCLES_BY_GROUP, MUSCLE_HINTS } from './muscles.js';
 
 // Painted regions of each view, in the order they are numbered in img/map/<view>-map.png (1, 2, 3, ...).
 const REGIONS = {
-  front: ['Upper Traps', 'Side Delts', 'Front Delts', 'Upper Chest', 'Mid Chest', 'Lower Chest', 'Obliques', 'Upper Abs', 'Lower Abs', 'Biceps Long Head', 'Biceps Short Head', 'Brachialis', 'Triceps Lateral Head', 'Brachioradialis', 'Flexor Carpi Radialis', 'Flexor Carpi Ulnaris', 'Palmaris Longus', 'Flexor Digitorum Superficialis', 'Hip Flexors', 'Vastus Lateralis', 'Rectus Femoris', 'Vastus Medialis', 'Adductors', 'Tibialis', 'Gastrocnemius'],
-  back: ['Upper Traps', 'Mid Back', 'Rear Delts', 'Side Delts', 'Lats', 'Lower Back', 'Triceps Long Head', 'Triceps Lateral Head', 'Triceps Medial Head', 'Wrist Extensors', 'Brachioradialis', 'Glutes', 'Glute Medius', 'Adductors', 'Outer Hamstrings', 'Inner Hamstrings', 'Gastrocnemius Medial', 'Gastrocnemius Lateral', 'Soleus'],
+  front: ['Upper Traps', 'Side Delts', 'Front Delts', 'Upper Chest', 'Mid Chest', 'Lower Chest', 'Obliques', 'Upper Abs', 'Lower Abs', 'Biceps Long Head', 'Biceps Short Head', 'Brachialis', 'Triceps Lateral Head', 'Brachioradialis', 'Flexor Carpi Radialis', 'Flexor Carpi Ulnaris', 'Palmaris Longus', 'Flexor Digitorum Superficialis', 'Hip Flexors', 'Vastus Lateralis', 'Rectus Femoris', 'Vastus Medialis', 'Adductors', 'Tibialis', 'Gastrocnemius', 'Neck'],
+  back: ['Upper Traps', 'Mid Back', 'Rear Delts', 'Side Delts', 'Lats', 'Lower Back', 'Triceps Long Head', 'Triceps Lateral Head', 'Triceps Medial Head', 'Wrist Extensors', 'Brachioradialis', 'Glutes', 'Glute Medius', 'Adductors', 'Outer Hamstrings', 'Inner Hamstrings', 'Gastrocnemius Medial', 'Gastrocnemius Lateral', 'Soleus', 'Neck'],
 };
 // Painted areas that stand for a muscle with another name (the two calf heads are the same muscle).
 const AREA = { 'Gastrocnemius Medial': ['Gastrocnemius'], 'Gastrocnemius Lateral': ['Gastrocnemius'] };
@@ -18,7 +18,7 @@ const PICK = [250, 204, 21];
 const HEX = {
   'Upper Chest': 'ff6b8a', 'Mid Chest': 'e8346b', 'Lower Chest': 'c2185b',
   'Front Delts': 'ff9f43', 'Side Delts': 'ffc83d', 'Rear Delts': 'ff7043',
-  'Upper Traps': '8b6cff', 'Mid Back': '4f7cff', 'Lats': '29b6f6', 'Lower Back': '1fc8b4',
+  'Upper Traps': '8b6cff', 'Neck': '2ee6d6', 'Mid Back': '4f7cff', 'Lats': '29b6f6', 'Lower Back': '1fc8b4',
   'Biceps Long Head': '7bd957', 'Biceps Short Head': '3fbf6a', 'Brachialis': 'b2e05a', 'Brachioradialis': 'd4e157',
   'Triceps Lateral Head': 'b36bff', 'Triceps Long Head': '9a4fe8', 'Triceps Medial Head': 'd2a6ff',
   'Flexor Carpi Radialis': '26c6da', 'Flexor Carpi Ulnaris': '0aa5b5', 'Palmaris Longus': '57d9e6', 'Flexor Digitorum Superficialis': '8fe3ee', 'Wrist Extensors': '00b894',
@@ -46,7 +46,7 @@ function compute(routineId, weekId) {
       weeks++;
       for (const w of wk.workouts) for (const it of w.items) {
         const ex = S.exerciseById(it.exerciseId);
-        if (!ex) continue;
+        if (!ex || !countsOnMap(ex)) continue;
         const mu = musclesOf(ex);
         let sets = 0, reps = 0;
         for (const s of it.sets) { if (s.type === 'warmup') continue; sets++; if (s.type !== 'hold') reps += parseNum(s.reps) || 0; }

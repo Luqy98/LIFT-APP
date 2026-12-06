@@ -369,3 +369,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.45.0
 - **New exercises for the neck and isometric day:** Neck Extension (Harness), Neck Flexion, Lateral Flexion and Bottom Push-up Hold, each with its own picture. (Wall Sit and Side Plank Left/Right were already in.) The neck exercises count towards Upper Traps, the closest area on the body map. Bottom Push-up Hold trains Mid Chest with Front Delts, Triceps and Abs helping.
+
+## 2.46.0
+- **Neck is now its own muscle on the body map.** The whole neck lights up as one area, front and back, separate from Upper Traps. Neck Extension (Harness), Neck Flexion and Lateral Flexion train it, and there's a new Neck group in the library and the muscle picker.
+- **Isometric holds no longer count on the body map:** Wall Sit and Bottom Push-up Hold are left out of the map and table. Side planks still count.

@@ -8,6 +8,7 @@ export const MUSCLES = [
   'Biceps Long Head', 'Biceps Short Head', 'Brachialis', 'Triceps Long Head', 'Triceps Lateral Head', 'Triceps Medial Head',
   'Flexor Carpi Radialis', 'Flexor Carpi Ulnaris', 'Palmaris Longus', 'Flexor Digitorum Superficialis', 'Wrist Extensors', 'Brachioradialis',
   'Upper Traps', 'Lats', 'Mid Back', 'Lower Back',
+  'Neck',
   'Upper Abs', 'Lower Abs', 'Obliques', 'Hip Flexors',
   'Rectus Femoris', 'Vastus Lateralis', 'Vastus Medialis', 'Outer Hamstrings', 'Inner Hamstrings',
   'Glutes', 'Glute Medius', 'Adductors', 'Gastrocnemius', 'Soleus', 'Tibialis',
@@ -17,7 +18,7 @@ const m = (s) => s.split(' ').filter(Boolean);
 const SIMPLE = {
   uc: 'Upper Chest', c: 'Mid Chest', lc: 'Lower Chest', fd: 'Front Delts', sd: 'Side Delts', rd: 'Rear Delts', rc: 'Rotator Cuff',
   tr: 'Upper Traps', la: 'Lats', mb: 'Mid Back', lb: 'Lower Back', ob: 'Obliques', hf: 'Hip Flexors',
-  gl: 'Glutes', abd: 'Glute Medius', ad: 'Adductors', ti: 'Tibialis',
+  gl: 'Glutes', abd: 'Glute Medius', ad: 'Adductors', ti: 'Tibialis', nk: 'Neck',
 };
 // Old (2.13.0) names saved by the user's own choices -> the new, more specific names.
 const LEGACY = {
@@ -86,8 +87,8 @@ function detail(n, pk, sk) {
 
 // [pattern, primary, secondary]. First match wins, so specific variants sit above general ones.
 const RULES = [
-  // --- neck (no neck region on the body map, so Upper Traps is the closest) ---
-  [/^neck |lateral flexion/, 'tr', ''],
+  // --- neck (one muscle on the body map) ---
+  [/^neck |lateral flexion/, 'nk', ''],
   [/push-up hold/, 'c', 'fd tri ab'],
   // --- hamstring isolation ---
   [/nordic|glute-ham|ghr/, 'ham', 'gl ca'],
@@ -221,7 +222,7 @@ export function musclesOf(ex) {
 }
 
 // Groups for filtering and the muscle editor, each inside a body region. A group is decided by the first primary muscle.
-export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Forearms', 'Legs', 'Core'];
+export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Forearms', 'Legs', 'Core', 'Neck'];
 export const MUSCLE_REGIONS = MUSCLE_GROUPS.map((g) => [g, [g]]);
 const GROUP_OF = {
   'Upper Chest': 'Chest', 'Mid Chest': 'Chest', 'Lower Chest': 'Chest',
@@ -230,7 +231,7 @@ const GROUP_OF = {
   'Triceps Long Head': 'Arms', 'Triceps Lateral Head': 'Arms', 'Triceps Medial Head': 'Arms',
   'Flexor Carpi Radialis': 'Forearms', 'Flexor Carpi Ulnaris': 'Forearms', 'Palmaris Longus': 'Forearms', 'Flexor Digitorum Superficialis': 'Forearms',
   'Wrist Extensors': 'Forearms', Brachioradialis: 'Forearms',
-  'Upper Traps': 'Back', Lats: 'Back', 'Mid Back': 'Back', 'Lower Back': 'Back',
+  Neck: 'Neck', 'Upper Traps': 'Back', Lats: 'Back', 'Mid Back': 'Back', 'Lower Back': 'Back',
   'Upper Abs': 'Core', 'Lower Abs': 'Core', Obliques: 'Core', 'Hip Flexors': 'Core',
   'Rectus Femoris': 'Legs', 'Vastus Lateralis': 'Legs', 'Vastus Medialis': 'Legs',
   'Outer Hamstrings': 'Legs', 'Inner Hamstrings': 'Legs',
@@ -248,6 +249,7 @@ export const MUSCLE_HINTS = {
   'Wrist Extensors': 'Top of the forearm',
   Brachioradialis: 'Top of the forearm, near the elbow',
   'Upper Traps': 'Between neck and shoulders',
+  Neck: 'The whole neck, front, sides and back',
   'Mid Back': 'Rhomboids and middle traps',
   'Hip Flexors': 'Front of the hip',
   'Rectus Femoris': 'Middle of the thigh',
@@ -267,3 +269,6 @@ export function groupFor(nameOrExercise) {
 }
 /** The muscles of each group, in display order (for the muscle editor). */
 export const MUSCLES_BY_GROUP = MUSCLE_GROUPS.map((g) => [g, MUSCLES.filter((x) => GROUP_OF[x] === g)]);
+
+/** Isometric holds (wall sit, push-up hold) don't count towards the body map. Side planks and the neck work do. */
+export const countsOnMap = (ex) => !/^(wall sit|bottom push-up hold)$/i.test(String(ex && ex.name || '').trim());
