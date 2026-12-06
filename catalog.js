@@ -214,6 +214,7 @@ export const CATALOG_DROP = [
 
 // Catalog names renamed in the default library: { 'Old Name': 'New Name' }.
 export const CATALOG_RENAMES = {
+  "Lateral Flexion": "Neck Lateral Flexion",
   "Rear Delt Row (Cable)": "Seated Cable Row (Wide-grip)",
   "Back Squat": "Barbell Squat",
   "Cable Rear Delt Fly": "Rear Delt Fly (Cable)",

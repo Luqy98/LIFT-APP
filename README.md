@@ -373,3 +373,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.46.0
 - **Neck is now its own muscle on the body map.** The whole neck lights up as one area, front and back, separate from Upper Traps. Neck Extension (Harness), Neck Flexion and Lateral Flexion train it, and there's a new Neck group in the library and the muscle picker.
 - **Isometric holds no longer count on the body map:** Wall Sit and Bottom Push-up Hold are left out of the map and table. Side planks still count.
+
+## 2.46.1
+- Lateral Flexion is now called **Neck Lateral Flexion** in the default library, including in libraries that already have it. Logged history and programmes keep working.
