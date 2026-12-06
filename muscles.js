@@ -86,6 +86,9 @@ function detail(n, pk, sk) {
 
 // [pattern, primary, secondary]. First match wins, so specific variants sit above general ones.
 const RULES = [
+  // --- neck (no neck region on the body map, so Upper Traps is the closest) ---
+  [/^neck |lateral flexion/, 'tr', ''],
+  [/push-up hold/, 'c', 'fd tri ab'],
   // --- hamstring isolation ---
   [/nordic|glute-ham|ghr/, 'ham', 'gl ca'],
   [/leg curl|hamstring curl/, 'ham', 'ca'],

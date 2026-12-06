@@ -1,1 +1,1 @@
-Build 78: LIFT 2.44.2
+Build 79: LIFT 2.45.0

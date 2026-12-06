@@ -366,3 +366,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.44.2
 - Tidied the wording under "Rest timer after this set": it now just says "Rest time for this set only".
+
+## 2.45.0
+- **New exercises for the neck and isometric day:** Neck Extension (Harness), Neck Flexion, Lateral Flexion and Bottom Push-up Hold, each with its own picture. (Wall Sit and Side Plank Left/Right were already in.) The neck exercises count towards Upper Traps, the closest area on the body map. Bottom Push-up Hold trains Mid Chest with Front Delts, Triceps and Abs helping.
