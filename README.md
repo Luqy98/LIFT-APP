@@ -376,3 +376,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.46.1
 - Lateral Flexion is now called **Neck Lateral Flexion** in the default library, including in libraries that already have it. Logged history and programmes keep working.
+
+## 2.46.2
+- Scrolling inside a text box no longer drags or scrolls the pop-up behind it.

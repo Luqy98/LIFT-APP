@@ -1130,3 +1130,6 @@ img, svg, canvas { -webkit-user-drag: none; }
 .sheet-foot { flex: none; display: flex; flex-direction: column; gap: 10px; }
 .sheet-foot .choice.is-accent { margin: 0; }
 .choice.is-accent { margin: 0; }
+
+/* 2.46.2: scrolling inside a text box stays inside the text box */
+textarea, .notes { overscroll-behavior: contain; touch-action: pan-y; }

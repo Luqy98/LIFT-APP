@@ -154,7 +154,7 @@ function enableDragToClose(panel, backdrop, close) {
   let t = null;
   panel.addEventListener('touchstart', (e) => {
     t = null;
-    if (active || e.touches.length !== 1 || e.target.closest('input[type=range], .no-sheet-drag')) return;
+    if (active || e.touches.length !== 1 || e.target.closest('input[type=range], textarea, .notes, .no-sheet-drag')) return;
     const p = e.touches[0];
     if (inZone(p.clientY)) t = { x: p.clientX, y: p.clientY, on: false };
   }, { passive: true });
