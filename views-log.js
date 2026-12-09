@@ -161,7 +161,9 @@ function weightTab() {
   if (!log.weight.length) { out.push(emptyState('No weigh-ins yet', 'Weigh in each morning and your weekly average appears here.')); return out; }
 
   const pts = weeks.map((w, i) => ({ t: w.key, y: w.avg, title: `${L.round1(w.avg)} kg`, detail: `Week of ${fmtDate(w.start.toISOString())} · ${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}${i ? ' · ' + fmtSign(w.avg - weeks[i - 1].avg) + ' kg' : ''}` }));
-  out.push(card('Weekly Average', lineChart({ points: pts, unit: ' kg', label: 'Weekly average weight', target: log.targetKg, targetNote: ' (end of bulk)' }),
+  const baseLine = base && pts.length > 1 ? [{ points: [{ t: pts[0].t, y: base.kg }, { t: pts[pts.length - 1].t, y: base.kg }], cls: 'x-base' }] : [];
+  out.push(card('Weekly Average', lineChart({ points: pts, unit: ' kg', label: 'Weekly average weight', target: log.targetKg, targetNote: ' (end of bulk)', extra: baseLine }),
+    baseLine.length ? legend([['Weekly average'], ['Baseline', 'x-base'], ['Target', 'x-limit']]) : null,
     dataTable(['Week of', 'Average (kg)'], weeks.map((w) => [fmtDate(w.start.toISOString()), String(L.round1(w.avg))]))));
 
   const rows = [...weeks].reverse();
@@ -251,8 +253,11 @@ function waistTab() {
     const pts = log.waist.map((e) => pt(e, L.avg(e[site.key])));
     const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: bwst[site.key] + al }; }).filter(Boolean) : [];
     if (pts.length > 1) {
-      rows.push(lineChart({ points: pts, unit: ' cm', label: `${site.label} waist`, extra: lim.length > 1 ? [{ points: lim, cls: 'x-limit' }] : [] }));
-      if (lim.length > 1) rows.push(legend([['Waist'], ['Allowance limit', 'x-limit']]));
+      const ex = [], keys = [['Waist']];
+      if (bwst) { ex.push({ points: [{ t: pts[0].t, y: bwst[site.key] }, { t: pts[pts.length - 1].t, y: bwst[site.key] }], cls: 'x-base' }); keys.push(['Baseline', 'x-base']); }
+      if (lim.length > 1) { ex.push({ points: lim, cls: 'x-limit' }); keys.push(['Allowance limit', 'x-limit']); }
+      rows.push(lineChart({ points: pts, unit: ' cm', label: `${site.label} waist`, extra: ex }));
+      if (ex.length) rows.push(legend(keys));
     }
     out.push(h('section', { class: 'card' }, ...rows));
   }

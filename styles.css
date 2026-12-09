@@ -1220,3 +1220,7 @@ details.card { display: block; }
 
 /* 2.47.5 */
 .log-part-note { background: none; border: 0; padding: 0; margin-top: -8px; text-align: left; color: var(--muted); font-size: 13px; width: 100%; }
+
+/* 2.47.6: baseline line on log charts */
+.chart-svg .line-extra.x-base { stroke: var(--muted); stroke-dasharray: 7 5; stroke-width: 1.5; }
+.log-legend i.x-base { border-top: 2.5px dashed var(--muted); }

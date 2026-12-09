@@ -407,3 +407,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.47.5
 - Body tab: the "Last measured" line sits under the title row at full width, so the left and right changes fit on one line.
+
+## 2.47.6
+- Log charts show your baseline as a grey dashed line (weight chart and both waist charts) once it is set, with a legend under each chart.
