@@ -270,6 +270,7 @@ async function addBody(part, entry = null) {
   toast(`${part.name} saved`); nav.refresh();
 }
 
+const openParts = new Set();
 function partCard(part, entries, hidden) {
   const last = entries[entries.length - 1], prev = entries[entries.length - 2];
   const val = (e, k) => (e && e[k] ? L.avg(e[k]) : null);
@@ -277,22 +278,29 @@ function partCard(part, entries, hidden) {
   const chg = (k) => { const v = val(last, k), p = val(prev, k); return v == null || p == null ? null : fmtSign(v - p); };
   const sideBig = last ? `L ${L.round1(val(last, 'a'))} · R ${L.round1(val(last, 'b'))} cm` : '–';
   const sideNote = last ? `Last measured ${day(last.date)}${prev ? ` · L ${chg('a')} · R ${chg('b')}` : ''}` : 'Not measured yet';
+  const open = !hidden && openParts.has(part.key);
+  const toggle = () => { if (open) openParts.delete(part.key); else openParts.add(part.key); nav.refresh(); };
+  const info = [h('span', { class: 'card-title', text: part.name }),
+    last ? h('div', { text: part.sides ? sideBig : bits('a'), class: 'log-big' + (part.sides ? ' is-sm' : '') }) : null,
+    h('div', { class: 'card-note', text: part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet' })];
   const head = h('div', { class: 'log-part-head' },
-    h('div', {}, h('span', { class: 'card-title', text: part.name }),
-      h('div', { text: part.sides ? sideBig : last ? bits('a') : '–', class: 'log-big' + (part.sides ? ' is-sm' : '') }),
-      h('div', { class: 'card-note', text: part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet' })),
+    hidden ? h('div', {}, ...info)
+      : h('button', { class: 'log-part-toggle', type: 'button', 'aria-expanded': String(open), 'aria-label': `${part.name}, ${open ? 'collapse' : 'expand'}`, onclick: toggle },
+        h('div', {}, ...info), h('span', { class: 'log-chev' + (open ? ' is-open' : '') }, icon('down', 18))),
     hidden ? link('Show', () => { S.setPartHidden(part.key, false); nav.refresh(); }, `Show ${part.name}`) : addBtn('Add', () => addBody(part)));
   const kids = [head];
-  if (!hidden) {
-    kids.push(h('div', { class: 'log-foot' }, h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
+  if (open) {
+    kids.push(h('div', { class: 'log-detail' },
+      h('p', { class: 'log-how-text' }, h('b', { text: 'How to measure. ' }), part.how, ' ', L.BODY_EVERY)));
     if (entries.length > 1) {
       const pts = entries.map((e) => pt(e, L.avg(e.a), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))}` : ''));
       const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: L.avg(e.b) })), cls: 'x-second', dots: true }] : [];
       kids.push(lineChart({ points: pts, unit: ' cm', label: `${part.name} over time`, height: 150, extra: second }));
       if (part.sides) kids.push(legend([['Left'], ['Right', 'x-second']]));
     }
-    if (entries.length) kids.push(h('details', { class: 'log-how' }, h('summary', { text: `History (${entries.length})` }),
-      h('div', { class: 'log-rows log-gap' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm`, () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
+    if (entries.length) kids.push(h('div', { class: 'log-detail' }, h('div', { class: 'tile-label', text: `History (${entries.length})` }),
+      h('div', { class: 'log-rows is-small' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm`, () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
+    kids.push(h('div', { class: 'log-bar' }, h('span'), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
   }
   return h('section', { class: 'card' }, ...kids);
 }

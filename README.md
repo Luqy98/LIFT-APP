@@ -395,3 +395,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.47.2
 - Calmer Logged screens: a soft "+ Add" pill instead of big buttons, plain text links (Hide, Set baseline, Target), a small pencil for editing notes, and thin-line lists instead of boxed history rows.
 - Arms, forearms, thighs and calves show left and right on one line, with the change since last time underneath.
+
+## 2.47.3
+- Body tab: each part starts collapsed, showing just its latest value, when it was last measured and the change. Tap it to open How to measure, the chart and the history; tap again to close.
+- Smaller text in the history lists.

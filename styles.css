@@ -1198,3 +1198,17 @@ button.log-row:active { background: var(--surface2); }
 .log-note > summary { min-height: 36px; }
 .log-foot .log-link { padding: 0 4px; line-height: 1.5; }
 details.card { display: block; }
+
+/* 2.47.3: body parts start collapsed; tap to open */
+.log-part-toggle { flex: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; text-align: left; color: inherit; }
+.log-chev { color: var(--muted); display: inline-flex; margin-top: 2px; transition: transform 0.18s; }
+.log-chev.is-open { transform: rotate(180deg); }
+.log-detail { display: flex; flex-direction: column; gap: 6px; }
+.log-how-text { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.log-how-text b { color: var(--ink); font-weight: 600; }
+.log-rows.is-small .log-row { padding: 8px 2px; font-size: 13.5px; }
+.log-rows.is-small .log-row-side { font-weight: 500; color: var(--ink2); }
+.log-rows .log-row { font-size: 14px; }
+.log-rows .log-row-side { font-weight: 550; }
+.log-part-head .log-add { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .log-chev { transition: none; } }
