@@ -1176,3 +1176,25 @@ textarea, .notes { overscroll-behavior: contain; touch-action: pan-y; }
 .log-note { display: block; }
 .log-note .log-hint { font-weight: 400; font-size: 13px; color: var(--muted); }
 .log-note[open] .log-hint { display: none; }
+
+/* 2.47.2: calmer log screens (soft add pill, text links, hairline rows) */
+.log-add { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 13px 0 10px; border: 0; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 650; font-size: 14px; white-space: nowrap; flex: none; }
+.log-add:active { filter: brightness(1.15); }
+.log-link { background: none; border: 0; padding: 6px 4px; color: var(--ink2); font-weight: 600; font-size: 13.5px; border-radius: 8px; flex: none; }
+.log-link:active { color: var(--ink); }
+.log-icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--muted); border-radius: 10px; flex: none; }
+.log-icon:active { color: var(--ink); background: var(--surface2); }
+.log-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; padding: 0 2px; }
+.log-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.log-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.log-foot .log-how { flex: 1; min-width: 0; }
+.log-rows { display: flex; flex-direction: column; }
+.log-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 2px; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; color: var(--ink); font-size: 15px; }
+.log-rows > .log-row:first-child { border-top: 0; }
+.log-row small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.log-row-main, .log-row-side { display: flex; flex-direction: column; min-width: 0; }
+.log-row-side { align-items: flex-end; font-variant-numeric: tabular-nums; font-weight: 600; }
+button.log-row:active { background: var(--surface2); }
+.log-note > summary { min-height: 36px; }
+.log-foot .log-link { padding: 0 4px; line-height: 1.5; }
+details.card { display: block; }

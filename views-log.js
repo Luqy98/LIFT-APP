@@ -60,14 +60,23 @@ function noteCard(which) {
   }));
   const det = h('details', { class: 'card log-note', open: noteOpen, ontoggle: () => { noteOpen = det.open; } },
     h('summary', {}, h('span', {}, h('span', { text: 'Notes' }), h('span', { class: 'log-hint', text: ' · Tap to read' })),
-      h('button', { class: 'btn btn-sm', 'aria-label': 'Edit notes', onclick: async (e) => {
+      h('button', { class: 'log-icon', type: 'button', 'aria-label': 'Edit notes', onclick: async (e) => {
         e.preventDefault(); e.stopPropagation();
         const x = await formDialog({ title: 'Edit notes', ok: 'Save', fields: [{ key: 'text', label: 'Notes', value: text, multiline: true, rows: 12 }] });
         if (x) { S.setLogNote(which, x.text); nav.refresh(); }
-      } }, icon('pencil', 16), h('span', { text: 'Edit' }))),
+      } }, icon('pencil', 18))),
     body);
   return det;
 }
+
+// Quiet building blocks: a soft "+ Add" pill, plain text links, and hairline-divided rows (no boxes).
+const addBtn = (label, onclick) => h('button', { class: 'log-add', type: 'button', onclick }, icon('plus', 16), h('span', { text: label }));
+const link = (label, onclick, aria) => h('button', { class: 'log-link', type: 'button', onclick, 'aria-label': aria || label, text: label });
+const logRow = (main, side, onclick, sub, subSide) => {
+  const kids = [h('span', { class: 'log-row-main' }, h('span', { text: main }), sub ? h('small', { text: sub }) : null),
+    h('span', { class: 'log-row-side' }, h('span', { text: side }), subSide ? h('small', { text: subSide }) : null)];
+  return onclick ? h('button', { class: 'log-row', type: 'button', onclick }, ...kids) : h('div', { class: 'log-row' }, ...kids);
+};
 
 const legend = (items) => h('div', { class: 'log-legend' }, items.map(([label, cls]) => h('span', {}, h('i', { class: cls || '' }), label)));
 const pt = (e, y, detail) => ({ t: L.parseDay(e.date).getTime(), y, title: `${L.round1(y)}`, detail: `${day(e.date)}${detail ? ' · ' + detail : ''}` });
@@ -144,10 +153,8 @@ function weightTab() {
       h('div', { class: 'tile-value' }, h('span', { class: 'tile-num', text: base ? L.round1(base.kg).toFixed(1) : '–' }), ' ', h('span', { class: 'tile-unit', text: base ? 'kg' : '' })),
       h('div', { class: 'tile-sub', text: base ? `Locked ${day(base.date)}${cur ? ` · ${fmtSign(cur.avg - base.kg)} kg since` : ''}` : 'Not set yet' })));
   out.push(tiles);
-  out.push(h('div', { class: 'log-actions' },
-    h('button', { class: 'btn btn-primary', onclick: () => addWeight(), text: 'Add weigh-in' }),
-    h('button', { class: 'btn', onclick: setWeightBaseline, text: base ? 'Change baseline' : 'Set baseline' }),
-    h('button', { class: 'btn', onclick: setTarget, text: `Target: ${L.round1(log.targetKg)} kg` })));
+  out.push(h('div', { class: 'log-bar' }, addBtn('Add weigh-in', () => addWeight()),
+    h('div', { class: 'log-links' }, link(base ? 'Change baseline' : 'Set baseline', setWeightBaseline), link(`Target ${L.round1(log.targetKg)} kg`, setTarget, 'Change target weight'))));
 
   if (!log.weight.length) { out.push(emptyState('No weigh-ins yet', 'Weigh in each morning and your weekly average appears here.')); return out; }
 
@@ -157,17 +164,14 @@ function weightTab() {
 
   const rows = [...weeks].reverse();
   const shown = showAllWeeks ? rows : rows.slice(0, 8);
-  out.push(card('Weeks', h('div', { class: 'list' }, shown.map((w) => {
+  out.push(card('Weeks', h('div', { class: 'log-rows' }, shown.map((w) => {
     const prev = weeks[weeks.indexOf(w) - 1];
-    return h('div', { class: 'row-card' }, h('div', { class: 'row-main' },
-      h('span', { class: 'row-title', text: `Week of ${fmtDate(w.start.toISOString())}` }), h('span', { class: 'row-sub', text: `${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}` })),
-      h('div', { class: 'row-side log-pad' }, h('span', { class: 'row-date', text: kg(w.avg) }), h('span', { class: 'row-sub', text: prev ? `${fmtSign(w.avg - prev.avg)} kg` : '' })));
+    return logRow(`Week of ${fmtDate(w.start.toISOString())}`, kg(w.avg), null, `${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}`, prev ? `${fmtSign(w.avg - prev.avg)} kg` : '');
   })), rows.length > 8 ? h('button', { class: 'log-more', onclick: () => { showAllWeeks = !showAllWeeks; nav.refresh(); }, text: showAllWeeks ? 'Show fewer weeks' : `Show all ${rows.length} weeks` }) : null));
 
   const daily = [...log.weight].reverse();
   out.push(h('details', { class: 'card' }, h('summary', { text: `Daily Weigh-Ins (${daily.length})`, class: 'card-title log-sum' }),
-    h('div', { class: 'list log-gap' }, daily.map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${day(e.date)} · ${kg(e.kg)}`, () => addWeight(e), () => S.deleteWeight(e.id)) },
-      h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: kg(e.kg) }))))));
+    h('div', { class: 'log-rows log-gap' }, daily.map((e) => logRow(day(e.date), kg(e.kg), () => entryMenu(`${day(e.date)} · ${kg(e.kg)}`, () => addWeight(e), () => S.deleteWeight(e.id)))))));
   return out;
 }
 
@@ -218,9 +222,8 @@ function waistTab() {
   const latest = log.waist[log.waist.length - 1] || null;
   const bw = log.baseW, bwst = log.baseWaist;
   const out = [];
-  out.push(h('div', { class: 'log-actions' },
-    h('button', { class: 'btn btn-primary', onclick: () => addWaist(), text: 'Add waist entry' }),
-    h('button', { class: 'btn', onclick: () => setWaistBaseline(latest), text: bwst ? 'Change baseline' : 'Set baseline' })));
+  out.push(h('div', { class: 'log-bar' }, addBtn('Add waist entry', () => addWaist()),
+    h('div', { class: 'log-links' }, link(bwst ? 'Change baseline' : 'Set baseline', () => setWaistBaseline(latest)))));
 
   const missing = [];
   if (!bwst) missing.push('a waist baseline (Set baseline above, from your latest entry)');
@@ -254,8 +257,7 @@ function waistTab() {
 
   const list = [...log.waist].reverse();
   out.push(h('details', { class: 'card' }, h('summary', { text: `Entries (${list.length})`, class: 'card-title log-sum' }),
-    h('div', { class: 'list log-gap' }, list.map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${day(e.date)} · ${cm(L.avg(e.a))} / ${cm(L.avg(e.b))}`, () => addWaist(e), () => S.deleteWaist(e.id)) },
-      h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: `${L.round1(L.avg(e.a))} / ${L.round1(L.avg(e.b))} cm` }))))));
+    h('div', { class: 'log-rows log-gap' }, list.map((e) => logRow(day(e.date), `${L.round1(L.avg(e.a))} / ${L.round1(L.avg(e.b))} cm`, () => entryMenu(`${day(e.date)} · ${cm(L.avg(e.a))} / ${cm(L.avg(e.b))}`, () => addWaist(e), () => S.deleteWaist(e.id)))))));
   return out;
 }
 
@@ -272,15 +274,17 @@ function partCard(part, entries, hidden) {
   const last = entries[entries.length - 1], prev = entries[entries.length - 2];
   const val = (e, k) => (e && e[k] ? L.avg(e[k]) : null);
   const bits = (k) => { const v = val(last, k), p = val(prev, k); return v == null ? null : `${L.round1(v)} cm${p != null ? ` (${fmtSign(v - p)})` : ''}`; };
+  const chg = (k) => { const v = val(last, k), p = val(prev, k); return v == null || p == null ? null : fmtSign(v - p); };
+  const sideBig = last ? `L ${L.round1(val(last, 'a'))} · R ${L.round1(val(last, 'b'))} cm` : '–';
+  const sideNote = last ? `Last measured ${day(last.date)}${prev ? ` · L ${chg('a')} · R ${chg('b')}` : ''}` : 'Not measured yet';
   const head = h('div', { class: 'log-part-head' },
     h('div', {}, h('span', { class: 'card-title', text: part.name }),
-      h('div', { text: last ? (part.sides ? `L ${bits('a')}  ·  R ${bits('b')}` : bits('a')) : '–', class: 'log-big' + (part.sides ? ' is-sm' : '') }),
-      h('div', { class: 'card-note', text: last ? `Last measured ${day(last.date)}` : 'Not measured yet' })),
-    h('button', { class: 'btn btn-sm', onclick: () => { S.setPartHidden(part.key, !hidden); nav.refresh(); }, 'aria-label': `${hidden ? 'Show' : 'Hide'} ${part.name}` }, h('span', { text: hidden ? 'Show' : 'Hide' })));
+      h('div', { text: part.sides ? sideBig : last ? bits('a') : '–', class: 'log-big' + (part.sides ? ' is-sm' : '') }),
+      h('div', { class: 'card-note', text: part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet' })),
+    hidden ? link('Show', () => { S.setPartHidden(part.key, false); nav.refresh(); }, `Show ${part.name}`) : addBtn('Add', () => addBody(part)));
   const kids = [head];
   if (!hidden) {
-    kids.push(h('div', { class: 'log-actions' }, h('button', { class: 'btn btn-primary', onclick: () => addBody(part), text: `Add ${part.sides ? 'Left & Right' : 'Measurement'}` })));
-    kids.push(h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })));
+    kids.push(h('div', { class: 'log-foot' }, h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
     if (entries.length > 1) {
       const pts = entries.map((e) => pt(e, L.avg(e.a), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))}` : ''));
       const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: L.avg(e.b) })), cls: 'x-second', dots: true }] : [];
@@ -288,8 +292,7 @@ function partCard(part, entries, hidden) {
       if (part.sides) kids.push(legend([['Left'], ['Right', 'x-second']]));
     }
     if (entries.length) kids.push(h('details', { class: 'log-how' }, h('summary', { text: `History (${entries.length})` }),
-      h('div', { class: 'list log-gap' }, [...entries].reverse().map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)) },
-        h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm` }))))));
+      h('div', { class: 'log-rows log-gap' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm`, () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
   }
   return h('section', { class: 'card' }, ...kids);
 }

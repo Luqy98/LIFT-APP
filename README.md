@@ -391,3 +391,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.47.1
 - Target weight is now editable (Weight tab, Target button). It drives the chart line and the red "end the bulk" badge.
 - Baselines stay locked, but a Change baseline button asks "Are you sure?" first, then lets you enter the new value.
+
+## 2.47.2
+- Calmer Logged screens: a soft "+ Add" pill instead of big buttons, plain text links (Hide, Set baseline, Target), a small pencil for editing notes, and thin-line lists instead of boxed history rows.
+- Arms, forearms, thighs and calves show left and right on one line, with the change since last time underneath.
