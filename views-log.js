@@ -1,0 +1,271 @@
+// Bulletin > Logged: weight, waist and other body measurements, with the waist rule's status badge.
+import { h, icon, formDialog, confirmDialog, choiceSheet, segmented, card, toast, emptyState } from './ui.js';
+import * as S from './store.js';
+import * as nav from './nav.js';
+import { fmtDate, fmtSign, parseNum } from './calc.js';
+import { lineChart, dataTable } from './charts.js';
+import * as L from './log-calc.js';
+
+const KEY = 'lift-log-tab';
+let tab = 'weight';
+try { const t = localStorage.getItem(KEY); if (['weight', 'waist', 'body'].includes(t)) tab = t; } catch { /* ignore */ }
+let showAllWeeks = false;
+let noteOpen = false;
+
+const kg = (n) => (n == null ? '–' : `${L.round1(n)} kg`);
+const cm = (n) => (n == null ? '–' : `${L.round1(n)} cm`);
+const day = (key) => fmtDate(L.parseDay(key).toISOString());
+const today = () => L.dayKey();
+
+// ---- Readings dialog: a date plus 3 readings for each group ------------------------------------
+async function readingsDialog({ title, groups, initial = {}, lo, hi, unit = 'cm', date = today() }) {
+  const fields = [{ key: 'date', label: 'Date', type: 'date', value: initial.date || date, max: today() }];
+  for (const g of groups) for (let i = 0; i < 3; i++) {
+    fields.push({ key: `${g.key}${i}`, label: `${g.label} · reading ${i + 1}`, inputmode: 'decimal', value: initial[g.key]?.[i] ?? '', placeholder: unit, hint: i === 0 ? g.hint : undefined });
+  }
+  const out = await formDialog({
+    title, ok: 'Save', fields,
+    message: 'Take 3 readings. You can leave a reading blank if you only took 1 or 2; the app uses the average.',
+    validate: (v) => {
+      if (!L.DAY_RE.test(v.date || '')) return 'Pick a date.';
+      for (const g of groups) {
+        const r = [0, 1, 2].map((i) => parseNum(v[`${g.key}${i}`])).filter((x) => x != null);
+        if (!r.length) return `Enter at least one reading for ${g.label.toLowerCase()}.`;
+        if (r.some((x) => x < lo || x > hi)) return `Readings for ${g.label.toLowerCase()} should be between ${lo} and ${hi} ${unit}.`;
+      }
+      return null;
+    },
+  });
+  if (!out) return null;
+  const res = { date: out.date };
+  for (const g of groups) res[g.key] = [0, 1, 2].map((i) => parseNum(out[`${g.key}${i}`])).filter((x) => x != null);
+  return res;
+}
+
+async function entryMenu(label, onEdit, onDelete) {
+  const c = await choiceSheet({ title: label, options: [{ label: 'Edit', value: 'edit' }, { label: 'Delete', value: 'del', danger: true }] });
+  if (c === 'edit') await onEdit();
+  else if (c === 'del') {
+    if (await confirmDialog({ title: 'Delete this entry?', message: label, ok: 'Delete', danger: true })) { onDelete(); toast('Entry deleted'); nav.refresh(); }
+  }
+}
+
+// ---- Pinned notes -------------------------------------------------------------------------------
+function noteCard(which) {
+  const text = S.logData().notes[which] || L.NOTE_DEFAULTS[which];
+  const body = h('div', { class: 'log-note-body' }, text.split('\n').map((ln) => {
+    if (!ln.trim()) return h('div', { class: 'ns' });
+    if (/^\s*[•\-*]\s/.test(ln)) return h('div', { class: 'nb', text: '• ' + ln.replace(/^\s*[•\-*]\s/, '') });
+    return h('div', { class: ln.length <= 28 && !/[.:]$/.test(ln.trim()) ? 'nh' : '', text: ln });
+  }));
+  const det = h('details', { class: 'card log-note', open: noteOpen, ontoggle: () => { noteOpen = det.open; } },
+    h('summary', {}, h('span', {}, h('span', { text: 'Notes' }), h('span', { class: 'log-hint', text: ' · Tap to read' })),
+      h('button', { class: 'btn btn-sm', 'aria-label': 'Edit notes', onclick: async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const x = await formDialog({ title: 'Edit notes', ok: 'Save', fields: [{ key: 'text', label: 'Notes', value: text, multiline: true, rows: 12 }] });
+        if (x) { S.setLogNote(which, x.text); nav.refresh(); }
+      } }, icon('pencil', 16), h('span', { text: 'Edit' }))),
+    body);
+  return det;
+}
+
+const legend = (items) => h('div', { class: 'log-legend' }, items.map(([label, cls]) => h('span', {}, h('i', { class: cls || '' }), label)));
+const pt = (e, y, detail) => ({ t: L.parseDay(e.date).getTime(), y, title: `${L.round1(y)}`, detail: `${day(e.date)}${detail ? ' · ' + detail : ''}` });
+
+// ---- Weight tab -----------------------------------------------------------------------------------
+async function addWeight(entry = null) {
+  const v = await formDialog({
+    title: entry ? 'Edit weigh-in' : 'Add weigh-in', ok: 'Save',
+    message: 'One weigh-in a day. A second one on the same date replaces the first.',
+    fields: [
+      { key: 'date', label: 'Date', type: 'date', value: entry?.date || today(), max: today() },
+      { key: 'kg', label: 'Weight (kg)', inputmode: 'decimal', value: entry?.kg ?? '', placeholder: 'e.g. 64.2' },
+    ],
+    validate: (x) => { const n = parseNum(x.kg); return !L.DAY_RE.test(x.date || '') ? 'Pick a date.' : n == null || n < 20 || n > 400 ? 'Enter your weight in kg.' : null; },
+  });
+  if (!v) return;
+  S.saveWeight(v.date, parseNum(v.kg), entry?.id || null);
+  toast('Weigh-in saved'); nav.refresh();
+}
+
+async function setWeightBaseline() {
+  const b = L.baselineWeightFrom(S.logData().weight);
+  if (!b) { toast('Add a weigh-in first'); return; }
+  const ok = await confirmDialog({
+    title: 'Set baseline weight?',
+    message: `Your baseline will be ${kg(b.kg)}, the average of your last ${b.n} ${b.n === 1 ? 'weigh-in' : 'weigh-ins'} up to ${day(b.date)}. It is permanent: it can't be changed or reset afterwards.`,
+    ok: 'Lock baseline',
+  });
+  if (!ok) return;
+  S.setBaseWeight(b.kg, b.date); toast('Baseline weight locked'); nav.refresh();
+}
+
+function weightTab() {
+  const log = S.logData();
+  const weeks = L.weeklyWeights(log.weight);
+  const cur = L.currentWeek(weeks);
+  const base = log.baseW;
+  const out = [];
+  const tiles = h('div', { class: 'tiles tiles-2' },
+    h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: cur?.isCurrent === false ? 'Latest week average' : 'This week average' }),
+      h('div', { class: 'tile-value' }, h('span', { class: 'tile-num', text: cur ? L.round1(cur.avg).toFixed(1) : '–' }), ' ', h('span', { class: 'tile-unit', text: 'kg' })),
+      h('div', { class: 'tile-sub', text: cur ? (cur.change == null ? `${cur.n} ${cur.n === 1 ? 'weigh-in' : 'weigh-ins'}` : `${fmtSign(cur.change)} kg vs last week`) : 'No weigh-ins yet' })),
+    h('div', { class: 'tile' }, h('div', { class: 'tile-label', text: 'Baseline' }),
+      h('div', { class: 'tile-value' }, h('span', { class: 'tile-num', text: base ? L.round1(base.kg).toFixed(1) : '–' }), ' ', h('span', { class: 'tile-unit', text: base ? 'kg' : '' })),
+      h('div', { class: 'tile-sub', text: base ? `Locked ${day(base.date)}${cur ? ` · ${fmtSign(cur.avg - base.kg)} kg since` : ''}` : 'Not set yet' })));
+  out.push(tiles);
+  out.push(h('div', { class: 'log-actions' },
+    h('button', { class: 'btn btn-primary', onclick: () => addWeight(), text: 'Add weigh-in' }),
+    base ? null : h('button', { class: 'btn', onclick: setWeightBaseline, text: 'Set baseline' })));
+
+  if (!log.weight.length) { out.push(emptyState('No weigh-ins yet', 'Weigh in each morning and your weekly average appears here.')); return out; }
+
+  const pts = weeks.map((w, i) => ({ t: w.key, y: w.avg, title: `${L.round1(w.avg)} kg`, detail: `Week of ${fmtDate(w.start.toISOString())} · ${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}${i ? ' · ' + fmtSign(w.avg - weeks[i - 1].avg) + ' kg' : ''}` }));
+  out.push(card('Weekly Average', lineChart({ points: pts, unit: ' kg', label: 'Weekly average weight', target: L.END_WEIGHT, targetNote: ' (end of bulk)' }),
+    dataTable(['Week of', 'Average (kg)'], weeks.map((w) => [fmtDate(w.start.toISOString()), String(L.round1(w.avg))]))));
+
+  const rows = [...weeks].reverse();
+  const shown = showAllWeeks ? rows : rows.slice(0, 8);
+  out.push(card('Weeks', h('div', { class: 'list' }, shown.map((w) => {
+    const prev = weeks[weeks.indexOf(w) - 1];
+    return h('div', { class: 'row-card' }, h('div', { class: 'row-main' },
+      h('span', { class: 'row-title', text: `Week of ${fmtDate(w.start.toISOString())}` }), h('span', { class: 'row-sub', text: `${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}` })),
+      h('div', { class: 'row-side log-pad' }, h('span', { class: 'row-date', text: kg(w.avg) }), h('span', { class: 'row-sub', text: prev ? `${fmtSign(w.avg - prev.avg)} kg` : '' })));
+  })), rows.length > 8 ? h('button', { class: 'log-more', onclick: () => { showAllWeeks = !showAllWeeks; nav.refresh(); }, text: showAllWeeks ? 'Show fewer weeks' : `Show all ${rows.length} weeks` }) : null));
+
+  const daily = [...log.weight].reverse();
+  out.push(h('details', { class: 'card' }, h('summary', { text: `Daily Weigh-Ins (${daily.length})`, class: 'card-title log-sum' }),
+    h('div', { class: 'list log-gap' }, daily.map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${day(e.date)} · ${kg(e.kg)}`, () => addWeight(e), () => S.deleteWeight(e.id)) },
+      h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: kg(e.kg) }))))));
+  return out;
+}
+
+// ---- Waist tab --------------------------------------------------------------------------------------
+const SITES = [{ key: 'a', label: 'Navel' }, { key: 'b', label: '5 cm below navel' }];
+
+async function addWaist(entry = null) {
+  const v = await readingsDialog({ title: entry ? 'Edit waist entry' : 'Add waist entry', groups: SITES.map((s) => ({ key: s.key, label: s.label })), initial: entry || {}, lo: 40, hi: 200 });
+  if (!v) return;
+  S.saveWaist(v.date, v.a, v.b, entry?.id || null);
+  toast('Waist entry saved'); nav.refresh();
+}
+
+async function setWaistBaseline(latest) {
+  if (!latest) { toast('Add a waist entry first'); return; }
+  const a = L.avg(latest.a), b = L.avg(latest.b);
+  const ok = await confirmDialog({
+    title: 'Set baseline waist?',
+    message: `Your baseline will be ${cm(a)} at the navel and ${cm(b)} at 5 cm below, from ${day(latest.date)}. It is permanent: it can't be changed or reset afterwards.`,
+    ok: 'Lock baseline',
+  });
+  if (!ok) return;
+  S.setBaseWaist(a, b, latest.date); toast('Baseline waist locked'); nav.refresh();
+}
+
+function waistTab() {
+  const log = S.logData();
+  const weeks = L.weeklyWeights(log.weight);
+  const cur = L.currentWeek(weeks);
+  const latest = log.waist[log.waist.length - 1] || null;
+  const bw = log.baseW, bwst = log.baseWaist;
+  const out = [];
+  out.push(h('div', { class: 'log-actions' },
+    h('button', { class: 'btn btn-primary', onclick: () => addWaist(), text: 'Add waist entry' }),
+    bwst ? null : h('button', { class: 'btn', onclick: () => setWaistBaseline(latest), text: 'Set baseline' })));
+
+  const missing = [];
+  if (!bwst) missing.push('a waist baseline (Set baseline above, from your latest entry)');
+  if (!bw) missing.push('a weight baseline (on the Weight tab)');
+  if (!cur) missing.push('a weigh-in');
+  if (missing.length) out.push(h('p', { class: 'card-note', text: `For the status badges, you still need ${missing.join(', ')}.` }));
+  if (!latest) { out.push(emptyState('No waist entries yet', 'Measure weekly, 3 readings at each site, and the status badges appear here.')); return out; }
+
+  for (const site of SITES) {
+    const value = L.avg(latest[site.key]);
+    const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg });
+    const rows = [];
+    rows.push(h('div', { class: 'log-part-head' },
+      h('div', {}, h('div', { class: 'tile-label', text: site.label }), h('div', { class: 'log-big', text: cm(value) })),
+      h('span', { class: 'log-badge is-' + st.level, text: L.LEVEL_TEXT[st.level] })));
+    if (st.growth != null) {
+      const allow = st.allowance == null ? null : `Allowance +${L.round1(st.allowance)} cm`;
+      const over = st.over == null ? '' : st.over > 0 ? ` · ${L.round1(st.over)} cm over` : ` · ${L.round1(-st.over)} cm spare`;
+      rows.push(h('div', { class: 'card-note', text: `${fmtSign(st.growth)} cm vs baseline (${cm(bwst[site.key])})${allow ? ' · ' + allow + over : ''}` }));
+    }
+    if (st.why) rows.push(h('div', { class: 'card-note', text: st.why }));
+    // Chart: waist per entry against baseline + allowance for that entry's week.
+    const pts = log.waist.map((e) => pt(e, L.avg(e[site.key])));
+    const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: bwst[site.key] + al }; }).filter(Boolean) : [];
+    if (pts.length > 1) {
+      rows.push(lineChart({ points: pts, unit: ' cm', label: `${site.label} waist`, extra: lim.length > 1 ? [{ points: lim, cls: 'x-limit' }] : [] }));
+      if (lim.length > 1) rows.push(legend([['Waist'], ['Allowance limit', 'x-limit']]));
+    }
+    out.push(h('section', { class: 'card' }, ...rows));
+  }
+
+  const list = [...log.waist].reverse();
+  out.push(h('details', { class: 'card' }, h('summary', { text: `Entries (${list.length})`, class: 'card-title log-sum' }),
+    h('div', { class: 'list log-gap' }, list.map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${day(e.date)} · ${cm(L.avg(e.a))} / ${cm(L.avg(e.b))}`, () => addWaist(e), () => S.deleteWaist(e.id)) },
+      h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: `${L.round1(L.avg(e.a))} / ${L.round1(L.avg(e.b))} cm` }))))));
+  return out;
+}
+
+// ---- Body tab ---------------------------------------------------------------------------------------
+async function addBody(part, entry = null) {
+  const groups = part.sides ? [{ key: 'a', label: 'Left' }, { key: 'b', label: 'Right' }] : [{ key: 'a', label: part.name }];
+  const v = await readingsDialog({ title: `${entry ? 'Edit' : 'Add'} ${part.name}`, groups, initial: entry || {}, lo: 5, hi: 200 });
+  if (!v) return;
+  S.saveBody(part.key, v.date, v.a, part.sides ? v.b : null, entry?.id || null);
+  toast(`${part.name} saved`); nav.refresh();
+}
+
+function partCard(part, entries, hidden) {
+  const last = entries[entries.length - 1], prev = entries[entries.length - 2];
+  const val = (e, k) => (e && e[k] ? L.avg(e[k]) : null);
+  const bits = (k) => { const v = val(last, k), p = val(prev, k); return v == null ? null : `${L.round1(v)} cm${p != null ? ` (${fmtSign(v - p)})` : ''}`; };
+  const head = h('div', { class: 'log-part-head' },
+    h('div', {}, h('span', { class: 'card-title', text: part.name }),
+      h('div', { text: last ? (part.sides ? `L ${bits('a')}  ·  R ${bits('b')}` : bits('a')) : '–', class: 'log-big' + (part.sides ? ' is-sm' : '') }),
+      h('div', { class: 'card-note', text: last ? `Last measured ${day(last.date)}` : 'Not measured yet' })),
+    h('button', { class: 'btn btn-sm', onclick: () => { S.setPartHidden(part.key, !hidden); nav.refresh(); }, 'aria-label': `${hidden ? 'Show' : 'Hide'} ${part.name}` }, h('span', { text: hidden ? 'Show' : 'Hide' })));
+  const kids = [head];
+  if (!hidden) {
+    kids.push(h('div', { class: 'log-actions' }, h('button', { class: 'btn btn-primary', onclick: () => addBody(part), text: `Add ${part.sides ? 'Left & Right' : 'Measurement'}` })));
+    kids.push(h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })));
+    if (entries.length > 1) {
+      const pts = entries.map((e) => pt(e, L.avg(e.a), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))}` : ''));
+      const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: L.avg(e.b) })), cls: 'x-second', dots: true }] : [];
+      kids.push(lineChart({ points: pts, unit: ' cm', label: `${part.name} over time`, height: 150, extra: second }));
+      if (part.sides) kids.push(legend([['Left'], ['Right', 'x-second']]));
+    }
+    if (entries.length) kids.push(h('details', { class: 'log-how' }, h('summary', { text: `History (${entries.length})` }),
+      h('div', { class: 'list log-gap' }, [...entries].reverse().map((e) => h('button', { class: 'row-card row-btn', onclick: () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)) },
+        h('span', { class: 'row-title', text: day(e.date) }), h('span', { class: 'row-date log-end', text: part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm` }))))));
+  }
+  return h('section', { class: 'card' }, ...kids);
+}
+
+function bodyTab() {
+  const log = S.logData();
+  const of = (k) => log.body.filter((e) => e.part === k);
+  const vis = L.BODY_PARTS.filter((p) => !log.hidden[p.key]), hid = L.BODY_PARTS.filter((p) => log.hidden[p.key]);
+  const out = vis.map((p) => partCard(p, of(p.key), false));
+  if (!vis.length) out.push(emptyState('Everything is hidden', 'Show a body part below to track it again.'));
+  if (hid.length) out.push(h('details', { class: 'card' }, h('summary', { text: `Hidden (${hid.length})`, class: 'card-title log-sum' }),
+    h('div', { class: 'log-stack' }, hid.map((p) => partCard(p, of(p.key), true)))));
+  return out;
+}
+
+// ---- The Logged view -------------------------------------------------------------------------------
+export function logContent() {
+  const body = tab === 'weight' ? weightTab() : tab === 'waist' ? waistTab() : bodyTab();
+  return [
+    segmented([['weight', 'Weight'], ['waist', 'Waist'], ['body', 'Body']], tab, (v) => { tab = v; try { localStorage.setItem(KEY, v); } catch { /* ignore */ } nav.refresh(); }),
+    noteCard(tab),
+    ...body,
+  ];
+}
+export function logSubtitle() {
+  const n = S.logData();
+  return `${n.weight.length} weigh-ins · ${n.waist.length} waist entries`;
+}

@@ -25,7 +25,7 @@ const tickLabel = (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : 
  * points: [{ t: ms, y: number, title: 'value', detail: 'date · note' }] ascending by t.
  * Returns a card body: tooltip line + svg. Tap/drag anywhere to read a point.
  */
-export function lineChart({ points, height = 190, unit = '', zeroBase = false, label = 'Chart', target = null, targetNote = '', targetMet = false, width: W = 340 }) {
+export function lineChart({ points, height = 190, unit = '', zeroBase = false, label = 'Chart', target = null, targetNote = '', targetMet = false, width: W = 340, extra = [] }) {
   const H = height;
   const wrap = h('div', { class: 'chart' });
   const tip = h('div', { class: 'chart-tip' });
@@ -37,8 +37,11 @@ export function lineChart({ points, height = 190, unit = '', zeroBase = false, l
   let lo = Math.min(...ys), hi = Math.max(...ys);
   if (target != null) { hi = Math.max(hi, target); lo = Math.min(lo, target); }
   if (zeroBase) lo = Math.min(0, lo);
-  const { ticks, lo: y0, hi: y1 } = niceScale(lo, hi);
   const t0 = points[0].t, t1 = points[points.length - 1].t;
+  // Extra lines (e.g. an allowance line or the other side of the body) share the scale; points outside the main time range are ignored.
+  const ext = extra.map((x) => ({ ...x, points: x.points.filter((p) => p.t >= t0 && p.t <= t1) })).filter((x) => x.points.length);
+  for (const x of ext) for (const p of x.points) { hi = Math.max(hi, p.y); lo = Math.min(lo, p.y); }
+  const { ticks, lo: y0, hi: y1 } = niceScale(lo, hi);
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const X = (t) => (t1 === t0 ? PAD.l + iw / 2 : PAD.l + ((t - t0) / (t1 - t0)) * iw);
   const Y = (v) => PAD.t + ih - ((v - y0) / (y1 - y0 || 1)) * ih;
@@ -74,6 +77,10 @@ export function lineChart({ points, height = 190, unit = '', zeroBase = false, l
   if (points.length > 1) {
     svg.append(s('path', { class: 'area', d: `${d} L${X(t1).toFixed(1)},${PAD.t + ih} L${X(t0).toFixed(1)},${PAD.t + ih} Z` }));
     svg.append(s('path', { class: 'line', d }));
+  }
+  for (const x of ext) {
+    if (x.points.length > 1) svg.append(s('path', { class: 'line-extra ' + (x.cls || ''), d: x.points.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ') }));
+    if (x.dots) for (const p of x.points) svg.append(s('circle', { class: 'dot-extra ' + (x.cls || ''), cx: X(p.t), cy: Y(p.y), r: 3 }));
   }
   const dense = points.length > 40;
   const bestIdx = ys.indexOf(Math.max(...ys));

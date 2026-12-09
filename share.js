@@ -1,6 +1,7 @@
 // Sharing with Claude (or any AI assistant) and exporting programmes.
 // Everything here only READS your data and builds text; nothing leaves the phone until you pick where to share it.
 import * as S from './store.js';
+import * as LG from './log-calc.js';
 import { setStats, weekStart, fmt, SET_TYPES, typeInfo, WORKOUT_COLORS } from './calc.js';
 import { musclesOf } from './muscles.js';
 import { VERSION } from './version.js';
@@ -160,6 +161,23 @@ export function buildClaudeFile({ detailWeeks = 12 } = {}) {
     for (const t of data.targets) p(`  - ${S.exerciseName(t.exerciseId)}: ${kg(t.kg)}${t.date ? ` by ${t.date}` : ''}${t.reachedAt ? ` (reached ${dKey(t.reachedAt)})` : ''}`);
   }
   p('');
+
+  // 3b. Body log
+  const lg = data.log || {};
+  if ((lg.weight || []).length || (lg.waist || []).length) {
+    p(`## Body log`, '', `Weights are weekly averages (Monday to Sunday). Waist is the average of 3 readings at two sites: navel and 5 cm below the navel. Rule: waist allowance = 0.5 cm per kg gained over baseline weight; mini cut if a site is more than 1 cm over; end the bulk at +4 cm above baseline or 70 kg.`, '');
+    if (lg.baseW) p(`- Baseline weight: ${LG.round1(lg.baseW.kg)} kg (${lg.baseW.date})`);
+    if (lg.baseWaist) p(`- Baseline waist: ${LG.round1(lg.baseWaist.a)} cm navel, ${LG.round1(lg.baseWaist.b)} cm below navel (${lg.baseWaist.date})`);
+    const wk = LG.weeklyWeights(lg.weight || []).slice(-16);
+    if (wk.length) p(`- Weekly average weight (last ${wk.length} weeks): ${wk.map((w) => `${LG.dayKey(w.start)} ${LG.round1(w.avg)} kg`).join('; ')}`);
+    const wa = (lg.waist || []).slice(-12);
+    if (wa.length) p(`- Waist entries (navel / below navel): ${wa.map((e) => `${e.date} ${LG.round1(LG.avg(e.a))}/${LG.round1(LG.avg(e.b))} cm`).join('; ')}`);
+    for (const part of LG.BODY_PARTS) {
+      const es = (lg.body || []).filter((e) => e.part === part.key).slice(-6);
+      if (es.length) p(`- ${part.name}: ${es.map((e) => `${e.date} ${part.sides ? `L ${LG.round1(LG.avg(e.a))} R ${LG.round1(LG.avg(e.b || []))}` : LG.round1(LG.avg(e.a))} cm`).join('; ')}`);
+    }
+    p('');
+  }
 
   // 4. Exercise library
   const lib = data.exercises.filter((e) => !e.archived).sort((a, b) => a.name.localeCompare(b.name));

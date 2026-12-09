@@ -11,6 +11,7 @@ import * as C from './crypto.js';
 import { ICONS } from './icons.js';
 import { catalogNames, CATALOG_ADD, CATALOG_DROP, CATALOG_RENAMES, isCatalogRename } from './catalog.js';
 import { setIconAlias, setPlainIcon, SHARED_ICONS } from './icon-match.js';
+import { DAY_RE, BODY_PARTS } from './log-calc.js';
 import { setStats, e1rm, weekStart, WORKOUT_COLORS, DELOAD_PCT, SET_TYPES } from './calc.js';
 
 export const uid = () => crypto.randomUUID();
@@ -78,6 +79,8 @@ export async function turnLockOn(newSecret) {
   return true;
 }
 
+const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, body: [], hidden: {}, notes: {} });
+
 function newData() {
   return {
     v: 1,
@@ -87,6 +90,7 @@ function newData() {
     achievements: [],
     targets: [],
     bulletin: [],
+    log: newLog(),
     activeSessionId: null,
   };
 }
@@ -150,6 +154,25 @@ async function load() {
   migrate();
 }
 
+/** Makes sure the body log exists and drops anything that could not be drawn (bad dates or numbers from an odd import). */
+function cleanLog() {
+  const before = JSON.stringify(data.log || null);
+  const L = (data.log && typeof data.log === 'object') ? data.log : newLog();
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const day = (e) => e && typeof e.id === 'string' && DAY_RE.test(e.date || '');
+  const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
+  const reads = (r, lo, hi) => (Array.isArray(r) ? r.filter((v) => num(v, lo, hi)).slice(0, 3) : []);
+  L.weight = arr(L.weight).filter((e) => day(e) && num(e.kg, 20, 400));
+  L.waist = arr(L.waist).map((e) => (day(e) ? { ...e, a: reads(e.a, 30, 250), b: reads(e.b, 30, 250) } : null)).filter((e) => e && e.a.length && e.b.length);
+  L.body = arr(L.body).map((e) => (day(e) && BODY_PARTS.some((p) => p.key === e.part) ? { ...e, a: reads(e.a, 5, 250), ...(e.b ? { b: reads(e.b, 5, 250) } : {}) } : null)).filter((e) => e && e.a.length);
+  if (!(L.baseW && num(L.baseW.kg, 20, 400))) L.baseW = null;
+  if (!(L.baseWaist && num(L.baseWaist.a, 30, 250) && num(L.baseWaist.b, 30, 250))) L.baseWaist = null;
+  if (!L.hidden || typeof L.hidden !== 'object') L.hidden = {};
+  if (!L.notes || typeof L.notes !== 'object') L.notes = {};
+  data.log = L;
+  return JSON.stringify(L) !== before;
+}
+
 /** Brings data saved by older versions up to date (workout colours, per-log notes). */
 function migrate() {
   let planChanged = false;
@@ -161,6 +184,7 @@ function migrate() {
   if (!Array.isArray(data.folders)) { data.folders = []; planChanged = true; }
   if (!Array.isArray(data.targets)) { data.targets = []; planChanged = true; }
   if (!Array.isArray(data.bulletin)) { data.bulletin = []; planChanged = true; }
+  if (cleanLog()) planChanged = true;
   const have = new Set(data.exercises.map((e) => norm(e.name).toLowerCase()));
   data.libAdded = data.libAdded || [];
   for (const name of LIBRARY_ADDITIONS) {
@@ -819,6 +843,38 @@ export function notesSorted() {
   const by = (k) => (a, b) => String(b[k] || '').localeCompare(String(a[k] || '')) || idx.get(b.id) - idx.get(a.id);
   return [...data.bulletin.filter((n) => n.pinned).sort(by('pinnedAt')), ...data.bulletin.filter((n) => !n.pinned).sort(by('updatedAt'))];
 }
+
+// ---- Body log (weight, waist, other measurements) -----------------------------------------------
+export const logData = () => data.log;
+const byDate = (a, b) => a.date.localeCompare(b.date);
+const num2 = (v) => Math.round(v * 100) / 100;
+/** One weigh-in per day: a second one on the same date replaces the first. */
+export function saveWeight(date, kg, id = null) {
+  const L = data.log;
+  L.weight = L.weight.filter((e) => e.id !== id && e.date !== date);
+  L.weight.push({ id: id || uid(), date, kg: num2(kg) });
+  L.weight.sort(byDate); touch();
+}
+export function deleteWeight(id) { data.log.weight = data.log.weight.filter((e) => e.id !== id); touch(); }
+/** The baseline can only be set once. */
+export function setBaseWeight(kg, date) { if (data.log.baseW) return false; data.log.baseW = { kg: num2(kg), date }; touch(); return true; }
+export function saveWaist(date, a, b, id = null) {
+  const L = data.log;
+  L.waist = L.waist.filter((e) => e.id !== id && e.date !== date);
+  L.waist.push({ id: id || uid(), date, a: a.map(num2), b: b.map(num2) });
+  L.waist.sort(byDate); touch();
+}
+export function deleteWaist(id) { data.log.waist = data.log.waist.filter((e) => e.id !== id); touch(); }
+export function setBaseWaist(a, b, date) { if (data.log.baseWaist) return false; data.log.baseWaist = { a: num2(a), b: num2(b), date }; touch(); return true; }
+export function saveBody(part, date, a, b = null, id = null) {
+  const L = data.log;
+  L.body = L.body.filter((e) => e.id !== id && !(e.part === part && e.date === date));
+  L.body.push({ id: id || uid(), part, date, a: a.map(num2), ...(b ? { b: b.map(num2) } : {}) });
+  L.body.sort(byDate); touch();
+}
+export function deleteBody(id) { data.log.body = data.log.body.filter((e) => e.id !== id); touch(); }
+export function setPartHidden(part, hidden) { if (hidden) data.log.hidden[part] = true; else delete data.log.hidden[part]; touch(); }
+export function setLogNote(tab, text) { const t = String(text).trim(); if (t) data.log.notes[tab] = t; else delete data.log.notes[tab]; touch(); }
 
 // ---- Deload ------------------------------------------------------------------------------------
 /** The suggested deload weight: DELOAD_PCT of your best estimated 1RM (normal sessions only), to the nearest 2.5 kg. */

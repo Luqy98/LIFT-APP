@@ -379,3 +379,11 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.46.2
 - Scrolling inside a text box no longer drags or scrolls the pop-up behind it.
+
+## 2.47.0
+- Bulletin has a new Logged view (Notes | Logged switch at the top) with three tabs: Weight, Waist and Body.
+- Weight: one weigh-in a day, automatic weekly average (Monday to Sunday) with the change from last week, a chart with the 70 kg line, and a Set baseline button that locks after a confirmation.
+- Waist: weekly entry with 3 readings at each site (navel and 5 cm below), averaged. Baseline is locked. Allowance is 1 cm per 2 kg gained. Each site gets a badge: Within allowance, Mini cut (more than 1 cm over) or End the bulk (+4 cm above baseline or 70 kg). Chart shows the waist against the allowance limit.
+- Body: neck, shoulders, chest, upper arm (flexed), forearm, thigh and calf (left and right for the limbs), 3 readings averaged, a How to measure guide for each, and Hide/Show for parts you don't track.
+- Every tab has a pinned, editable note; every entry has a date you can change.
+- Included in backups and in the Share with Claude export.

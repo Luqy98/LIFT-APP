@@ -1,5 +1,6 @@
 // Bulletin: free notes. Pinned notes always stay at the top.
-import { h, iconBtn, icon, formDialog, confirmDialog, toast, emptyState } from './ui.js';
+import { h, iconBtn, icon, formDialog, confirmDialog, toast, emptyState, segmented } from './ui.js';
+import { logContent, logSubtitle } from './views-log.js';
 import * as S from './store.js';
 import * as nav from './nav.js';
 import { fmtDate } from './calc.js';
@@ -27,7 +28,22 @@ const noteCard = (n) => h('div', { class: 'card note-card' + (n.pinned ? ' is-pi
       onclick: () => { S.togglePin(n.id); nav.refresh(); } }, icon('pin', 16), h('span', { text: n.pinned ? 'Pinned' : 'Pin' })),
     h('button', { class: 'btn btn-sm', 'aria-label': 'Remove note', onclick: () => remove(n) }, icon('x', 16), h('span', { text: 'Remove' }))));
 
+const MODE_KEY = 'lift-bulletin-mode';
+let mode = 'notes';
+try { if (localStorage.getItem(MODE_KEY) === 'log') mode = 'log'; } catch { /* ignore */ }
+const modeBar = () => h('div', { class: 'log-modes' }, segmented([['notes', 'Notes'], ['log', 'Logged']], mode, (v) => {
+  mode = v; try { localStorage.setItem(MODE_KEY, v); } catch { /* ignore */ }
+  nav.refresh();
+}));
+
 export function bulletinRoot() {
+  if (mode === 'log') return { title: 'Bulletin', subtitle: logSubtitle(), actions: [], content: h('div', { class: 'page' }, modeBar(), ...logContent()) };
+  const r = notesRoot();
+  r.content.prepend(modeBar());
+  return r;
+}
+
+function notesRoot() {
   const actions = [iconBtn('plus', 'New note', () => edit(null))];
   const notes = S.notesSorted();
   if (!notes.length) {

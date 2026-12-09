@@ -1133,3 +1133,46 @@ img, svg, canvas { -webkit-user-drag: none; }
 
 /* 2.46.2: scrolling inside a text box stays inside the text box */
 textarea, .notes { overscroll-behavior: contain; touch-action: pan-y; }
+
+/* 2.47.0: body log (Bulletin > Logged) */
+.chart-svg .line-extra { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-svg .line-extra.x-limit { stroke: var(--c-deload, #f0a93b); stroke-dasharray: 2 5; stroke-width: 1.75; }
+.chart-svg .line-extra.x-second { stroke: var(--c-amrap, #4a90f0); stroke-dasharray: 7 4; }
+.chart-svg .dot-extra.x-second { fill: var(--c-amrap, #4a90f0); stroke: var(--surface); stroke-width: 1.5; }
+.log-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); }
+.log-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.log-legend i { width: 18px; height: 0; border-top: 2.5px solid var(--series-1); display: inline-block; }
+.log-legend i.x-limit { border-top: 2.5px dotted var(--c-deload, #f0a93b); }
+.log-legend i.x-second { border-top: 2.5px dashed var(--c-amrap, #4a90f0); }
+.log-note { gap: 6px; }
+.log-note > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 650; font-size: 15px; list-style: none; }
+.log-note > summary::-webkit-details-marker { display: none; }
+.log-note-body { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; color: var(--ink2); margin-top: 8px; }
+.log-note-body .nh { color: var(--ink); font-weight: 650; margin-top: 8px; }
+.log-note-body .nh:first-child { margin-top: 0; }
+.log-note-body .nb { padding-left: 14px; text-indent: -12px; }
+.log-note-body .ns { height: 2px; }
+.log-badge { display: inline-flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; padding: 4px 10px; border-radius: 99px; background: var(--surface2); }
+.log-badge::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.log-badge.is-green { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.log-badge.is-green::before { background: var(--ok); }
+.log-badge.is-orange { color: var(--c-deload, #f0a93b); background: color-mix(in srgb, var(--c-deload, #f0a93b) 16%, transparent); }
+.log-badge.is-orange::before { background: var(--c-deload, #f0a93b); }
+.log-badge.is-red { color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); }
+.log-badge.is-red::before { background: var(--danger); }
+.log-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.log-actions .btn { flex: 1 1 auto; }
+.log-part-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.log-big { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.log-how { font-size: 13.5px; color: var(--ink2); line-height: 1.4; }
+.log-how > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--accent); }
+.log-more { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 13.5px; padding: 6px 2px; text-align: left; }
+.log-sum { cursor: pointer; }
+.log-gap { margin-top: 8px; }
+.log-pad { padding-right: 12px; }
+.log-end { margin-left: auto; }
+.log-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.log-big.is-sm { font-size: 17px; }
+.log-note { display: block; }
+.log-note .log-hint { font-weight: 400; font-size: 13px; color: var(--muted); }
+.log-note[open] .log-hint { display: none; }
