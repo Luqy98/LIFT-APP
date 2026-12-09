@@ -387,3 +387,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 - Body: neck, shoulders, chest, upper arm (flexed), forearm, thigh and calf (left and right for the limbs), 3 readings averaged, a How to measure guide for each, and Hide/Show for parts you don't track.
 - Every tab has a pinned, editable note; every entry has a date you can change.
 - Included in backups and in the Share with Claude export.
+
+## 2.47.1
+- Target weight is now editable (Weight tab, Target button). It drives the chart line and the red "end the bulk" badge.
+- Baselines stay locked, but a Change baseline button asks "Are you sure?" first, then lets you enter the new value.

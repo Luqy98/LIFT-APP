@@ -165,7 +165,7 @@ export function buildClaudeFile({ detailWeeks = 12 } = {}) {
   // 3b. Body log
   const lg = data.log || {};
   if ((lg.weight || []).length || (lg.waist || []).length) {
-    p(`## Body log`, '', `Weights are weekly averages (Monday to Sunday). Waist is the average of 3 readings at two sites: navel and 5 cm below the navel. Rule: waist allowance = 0.5 cm per kg gained over baseline weight; mini cut if a site is more than 1 cm over; end the bulk at +4 cm above baseline or 70 kg.`, '');
+    p(`## Body log`, '', `Weights are weekly averages (Monday to Sunday). Waist is the average of 3 readings at two sites: navel and 5 cm below the navel. Rule: waist allowance = 0.5 cm per kg gained over baseline weight; mini cut if a site is more than 1 cm over; end the bulk at +4 cm above baseline or at the target weight (${LG.round1(lg.targetKg || 70)} kg).`, '');
     if (lg.baseW) p(`- Baseline weight: ${LG.round1(lg.baseW.kg)} kg (${lg.baseW.date})`);
     if (lg.baseWaist) p(`- Baseline waist: ${LG.round1(lg.baseWaist.a)} cm navel, ${LG.round1(lg.baseWaist.b)} cm below navel (${lg.baseWaist.date})`);
     const wk = LG.weeklyWeights(lg.weight || []).slice(-16);

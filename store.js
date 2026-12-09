@@ -79,7 +79,7 @@ export async function turnLockOn(newSecret) {
   return true;
 }
 
-const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, body: [], hidden: {}, notes: {} });
+const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, body: [], hidden: {}, notes: {} });
 
 function newData() {
   return {
@@ -167,6 +167,7 @@ function cleanLog() {
   L.body = arr(L.body).map((e) => (day(e) && BODY_PARTS.some((p) => p.key === e.part) ? { ...e, a: reads(e.a, 5, 250), ...(e.b ? { b: reads(e.b, 5, 250) } : {}) } : null)).filter((e) => e && e.a.length);
   if (!(L.baseW && num(L.baseW.kg, 20, 400))) L.baseW = null;
   if (!(L.baseWaist && num(L.baseWaist.a, 30, 250) && num(L.baseWaist.b, 30, 250))) L.baseWaist = null;
+  if (!num(L.targetKg, 20, 400)) L.targetKg = 70;
   if (!L.hidden || typeof L.hidden !== 'object') L.hidden = {};
   if (!L.notes || typeof L.notes !== 'object') L.notes = {};
   data.log = L;
@@ -857,7 +858,7 @@ export function saveWeight(date, kg, id = null) {
 }
 export function deleteWeight(id) { data.log.weight = data.log.weight.filter((e) => e.id !== id); touch(); }
 /** The baseline can only be set once. */
-export function setBaseWeight(kg, date) { if (data.log.baseW) return false; data.log.baseW = { kg: num2(kg), date }; touch(); return true; }
+export function setBaseWeight(kg, date) { data.log.baseW = { kg: num2(kg), date }; touch(); }
 export function saveWaist(date, a, b, id = null) {
   const L = data.log;
   L.waist = L.waist.filter((e) => e.id !== id && e.date !== date);
@@ -865,7 +866,7 @@ export function saveWaist(date, a, b, id = null) {
   L.waist.sort(byDate); touch();
 }
 export function deleteWaist(id) { data.log.waist = data.log.waist.filter((e) => e.id !== id); touch(); }
-export function setBaseWaist(a, b, date) { if (data.log.baseWaist) return false; data.log.baseWaist = { a: num2(a), b: num2(b), date }; touch(); return true; }
+export function setBaseWaist(a, b, date) { data.log.baseWaist = { a: num2(a), b: num2(b), date }; touch(); return true; }
 export function saveBody(part, date, a, b = null, id = null) {
   const L = data.log;
   L.body = L.body.filter((e) => e.id !== id && !(e.part === part && e.date === date));
@@ -873,6 +874,7 @@ export function saveBody(part, date, a, b = null, id = null) {
   L.body.sort(byDate); touch();
 }
 export function deleteBody(id) { data.log.body = data.log.body.filter((e) => e.id !== id); touch(); }
+export function setTargetKg(kg) { data.log.targetKg = num2(kg); touch(); }
 export function setPartHidden(part, hidden) { if (hidden) data.log.hidden[part] = true; else delete data.log.hidden[part]; touch(); }
 export function setLogNote(tab, text) { const t = String(text).trim(); if (t) data.log.notes[tab] = t; else delete data.log.notes[tab]; touch(); }
 

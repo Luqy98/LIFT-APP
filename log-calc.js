@@ -4,7 +4,7 @@ import { weekStart } from './calc.js';
 export const CM_PER_KG = 0.5;   // 1 cm of waist for every 2 kg gained
 export const OVER_LIMIT = 1;    // more than this far over the allowance = mini cut
 export const END_ABOVE = 4;     // this far above baseline = end the bulk
-export const END_WEIGHT = 70;   // kg: end the bulk
+export const END_WEIGHT = 70;   // kg: the default end-of-bulk weight (you can change it in the Weight tab)
 
 export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const parseDay = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -51,19 +51,20 @@ export function weekAvgAt(weeks, date) {
   return hit ? hit.avg : null;
 }
 
+const L1 = (n) => Math.round(n * 10) / 10;
 export const allowanceFor = (weekAvg, baseKg) => (weekAvg == null || baseKg == null ? null : Math.max(0, (weekAvg - baseKg) * CM_PER_KG));
 
 /**
  * One waist site's badge. level: 'green' | 'orange' | 'red' | 'none' (no baseline yet).
  * growth = cm above baseline; allowance = cm allowed; over = growth minus allowance.
  */
-export function siteStatus({ value, base, weekAvg, baseKg }) {
+export function siteStatus({ value, base, weekAvg, baseKg, endWeight = END_WEIGHT }) {
   if (value == null || base == null) return { level: 'none' };
   const growth = value - base;
   const allowance = allowanceFor(weekAvg, baseKg);
   const over = allowance == null ? null : growth - allowance;
   if (growth >= END_ABOVE) return { level: 'red', why: `+${round1(growth)} cm above baseline`, growth, allowance, over };
-  if (weekAvg != null && weekAvg >= END_WEIGHT) return { level: 'red', why: `Weight at ${END_WEIGHT} kg`, growth, allowance, over };
+  if (weekAvg != null && weekAvg >= endWeight) return { level: 'red', why: `Weight at ${L1(endWeight)} kg`, growth, allowance, over };
   if (over == null) return { level: 'none', growth, allowance, over };
   return { level: over > OVER_LIMIT ? 'orange' : 'green', growth, allowance, over };
 }

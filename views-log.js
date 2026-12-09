@@ -88,16 +88,46 @@ async function addWeight(entry = null) {
   toast('Weigh-in saved'); nav.refresh();
 }
 
+/** Setting the first baseline just asks to confirm; changing a locked one asks "are you sure" first and then for the new value. */
 async function setWeightBaseline() {
-  const b = L.baselineWeightFrom(S.logData().weight);
+  const log = S.logData();
+  const b = L.baselineWeightFrom(log.weight);
+  if (log.baseW) {
+    const sure = await confirmDialog({
+      title: 'Change the baseline?',
+      message: `Are you sure you want to change the baseline weight? It is ${kg(log.baseW.kg)} (locked ${day(log.baseW.date)}). Every allowance and status badge is measured from it, so changing it moves them all.`,
+      ok: 'Yes, change it', danger: true,
+    });
+    if (!sure) return;
+    const v = await formDialog({
+      title: 'New baseline weight', ok: 'Lock baseline',
+      message: b ? `Filled in with the average of your last ${b.n} ${b.n === 1 ? 'weigh-in' : 'weigh-ins'}. Change it if you want a different number.` : undefined,
+      fields: [{ key: 'kg', label: 'Baseline weight (kg)', inputmode: 'decimal', value: b ? L.round1(b.kg) : log.baseW.kg }],
+      validate: (x) => { const n = parseNum(x.kg); return n == null || n < 20 || n > 400 ? 'Enter a weight in kg.' : null; },
+    });
+    if (!v) return;
+    S.setBaseWeight(parseNum(v.kg), b?.date || today()); toast('Baseline weight changed and locked'); nav.refresh();
+    return;
+  }
   if (!b) { toast('Add a weigh-in first'); return; }
   const ok = await confirmDialog({
     title: 'Set baseline weight?',
-    message: `Your baseline will be ${kg(b.kg)}, the average of your last ${b.n} ${b.n === 1 ? 'weigh-in' : 'weigh-ins'} up to ${day(b.date)}. It is permanent: it can't be changed or reset afterwards.`,
+    message: `Your baseline will be ${kg(b.kg)}, the average of your last ${b.n} ${b.n === 1 ? 'weigh-in' : 'weigh-ins'} up to ${day(b.date)}. It will be locked; changing it later asks you to confirm.`,
     ok: 'Lock baseline',
   });
   if (!ok) return;
   S.setBaseWeight(b.kg, b.date); toast('Baseline weight locked'); nav.refresh();
+}
+
+async function setTarget() {
+  const v = await formDialog({
+    title: 'Target weight', ok: 'Save',
+    message: 'The bulk-end weight. It is the line on the weight chart, and when your weekly average reaches it the waist badges turn red (end the bulk).',
+    fields: [{ key: 'kg', label: 'Target weight (kg)', inputmode: 'decimal', value: S.logData().targetKg }],
+    validate: (x) => { const n = parseNum(x.kg); return n == null || n < 20 || n > 400 ? 'Enter a weight in kg.' : null; },
+  });
+  if (!v) return;
+  S.setTargetKg(parseNum(v.kg)); toast('Target weight saved'); nav.refresh();
 }
 
 function weightTab() {
@@ -116,12 +146,13 @@ function weightTab() {
   out.push(tiles);
   out.push(h('div', { class: 'log-actions' },
     h('button', { class: 'btn btn-primary', onclick: () => addWeight(), text: 'Add weigh-in' }),
-    base ? null : h('button', { class: 'btn', onclick: setWeightBaseline, text: 'Set baseline' })));
+    h('button', { class: 'btn', onclick: setWeightBaseline, text: base ? 'Change baseline' : 'Set baseline' }),
+    h('button', { class: 'btn', onclick: setTarget, text: `Target: ${L.round1(log.targetKg)} kg` })));
 
   if (!log.weight.length) { out.push(emptyState('No weigh-ins yet', 'Weigh in each morning and your weekly average appears here.')); return out; }
 
   const pts = weeks.map((w, i) => ({ t: w.key, y: w.avg, title: `${L.round1(w.avg)} kg`, detail: `Week of ${fmtDate(w.start.toISOString())} · ${w.n} ${w.n === 1 ? 'weigh-in' : 'weigh-ins'}${i ? ' · ' + fmtSign(w.avg - weeks[i - 1].avg) + ' kg' : ''}` }));
-  out.push(card('Weekly Average', lineChart({ points: pts, unit: ' kg', label: 'Weekly average weight', target: L.END_WEIGHT, targetNote: ' (end of bulk)' }),
+  out.push(card('Weekly Average', lineChart({ points: pts, unit: ' kg', label: 'Weekly average weight', target: log.targetKg, targetNote: ' (end of bulk)' }),
     dataTable(['Week of', 'Average (kg)'], weeks.map((w) => [fmtDate(w.start.toISOString()), String(L.round1(w.avg))]))));
 
   const rows = [...weeks].reverse();
@@ -151,11 +182,29 @@ async function addWaist(entry = null) {
 }
 
 async function setWaistBaseline(latest) {
+  const log = S.logData();
   if (!latest) { toast('Add a waist entry first'); return; }
   const a = L.avg(latest.a), b = L.avg(latest.b);
+  if (log.baseWaist) {
+    const sure = await confirmDialog({
+      title: 'Change the baseline?',
+      message: `Are you sure you want to change the baseline waist? It is ${cm(log.baseWaist.a)} at the navel and ${cm(log.baseWaist.b)} at 5 cm below (locked ${day(log.baseWaist.date)}). Every allowance and status badge is measured from it, so changing it moves them all.`,
+      ok: 'Yes, change it', danger: true,
+    });
+    if (!sure) return;
+    const v = await formDialog({
+      title: 'New baseline waist', ok: 'Lock baseline',
+      message: `Filled in from your latest entry (${day(latest.date)}). Change the numbers if you want different ones.`,
+      fields: [{ key: 'a', label: 'Navel (cm)', inputmode: 'decimal', value: L.round1(a) }, { key: 'b', label: '5 cm below navel (cm)', inputmode: 'decimal', value: L.round1(b) }],
+      validate: (x) => { const p = parseNum(x.a), q = parseNum(x.b); return p == null || q == null || p < 40 || p > 200 || q < 40 || q > 200 ? 'Enter both measurements in cm.' : null; },
+    });
+    if (!v) return;
+    S.setBaseWaist(parseNum(v.a), parseNum(v.b), latest.date); toast('Baseline waist changed and locked'); nav.refresh();
+    return;
+  }
   const ok = await confirmDialog({
     title: 'Set baseline waist?',
-    message: `Your baseline will be ${cm(a)} at the navel and ${cm(b)} at 5 cm below, from ${day(latest.date)}. It is permanent: it can't be changed or reset afterwards.`,
+    message: `Your baseline will be ${cm(a)} at the navel and ${cm(b)} at 5 cm below, from ${day(latest.date)}. It will be locked; changing it later asks you to confirm.`,
     ok: 'Lock baseline',
   });
   if (!ok) return;
@@ -171,7 +220,7 @@ function waistTab() {
   const out = [];
   out.push(h('div', { class: 'log-actions' },
     h('button', { class: 'btn btn-primary', onclick: () => addWaist(), text: 'Add waist entry' }),
-    bwst ? null : h('button', { class: 'btn', onclick: () => setWaistBaseline(latest), text: 'Set baseline' })));
+    h('button', { class: 'btn', onclick: () => setWaistBaseline(latest), text: bwst ? 'Change baseline' : 'Set baseline' })));
 
   const missing = [];
   if (!bwst) missing.push('a waist baseline (Set baseline above, from your latest entry)');
@@ -182,7 +231,7 @@ function waistTab() {
 
   for (const site of SITES) {
     const value = L.avg(latest[site.key]);
-    const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg });
+    const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg, endWeight: log.targetKg });
     const rows = [];
     rows.push(h('div', { class: 'log-part-head' },
       h('div', {}, h('div', { class: 'tile-label', text: site.label }), h('div', { class: 'log-big', text: cm(value) })),
