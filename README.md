@@ -404,3 +404,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 - Body parts: How to measure and History are drop-downs again (accent colour) inside the opened part; the chart stays visible.
 - Set baseline / Change baseline and Target are accent coloured with a small pencil, so they read as tappable options.
 - Default notes say "target weight" instead of 70 kg.
+
+## 2.47.5
+- Body tab: the "Last measured" line sits under the title row at full width, so the left and right changes fit on one line.

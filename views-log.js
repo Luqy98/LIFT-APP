@@ -283,14 +283,16 @@ function partCard(part, entries, hidden) {
   const open = !hidden && openParts.has(part.key);
   const toggle = () => { if (open) openParts.delete(part.key); else openParts.add(part.key); nav.refresh(); };
   const info = [h('span', { class: 'card-title', text: part.name }),
-    last ? h('div', { text: part.sides ? sideBig : bits('a'), class: 'log-big' + (part.sides ? ' is-sm' : '') }) : null,
-    h('div', { class: 'card-note', text: part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet' })];
+    last ? h('div', { text: part.sides ? sideBig : bits('a'), class: 'log-big' + (part.sides ? ' is-sm' : '') }) : null];
+  const noteText = part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet';
+  // The note sits under the title row so it gets the card's full width (L and R changes stay on one line).
+  const note = hidden ? h('div', { class: 'card-note', text: noteText }) : h('button', { class: 'log-part-note', type: 'button', onclick: toggle, tabindex: '-1', 'aria-hidden': 'true', text: noteText });
   const head = h('div', { class: 'log-part-head' },
     hidden ? h('div', {}, ...info)
       : h('button', { class: 'log-part-toggle', type: 'button', 'aria-expanded': String(open), 'aria-label': `${part.name}, ${open ? 'collapse' : 'expand'}`, onclick: toggle },
         h('div', {}, ...info), h('span', { class: 'log-chev' + (open ? ' is-open' : '') }, icon('down', 18))),
     hidden ? link('Show', () => { S.setPartHidden(part.key, false); nav.refresh(); }, `Show ${part.name}`) : addBtn('Add', () => addBody(part)));
-  const kids = [head];
+  const kids = [head, note];
   if (open) {
     kids.push(h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })));
     if (entries.length > 1) {

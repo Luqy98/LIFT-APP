@@ -1217,3 +1217,6 @@ details.card { display: block; }
 .log-link.is-opt { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
 .log-link.is-opt svg { opacity: 0.8; }
 .log-link.is-opt:active { filter: brightness(1.2); }
+
+/* 2.47.5 */
+.log-part-note { background: none; border: 0; padding: 0; margin-top: -8px; text-align: left; color: var(--muted); font-size: 13px; width: 100%; }
