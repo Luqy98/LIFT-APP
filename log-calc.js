@@ -63,8 +63,8 @@ export function siteStatus({ value, base, weekAvg, baseKg, endWeight = END_WEIGH
   const growth = value - base;
   const allowance = allowanceFor(weekAvg, baseKg);
   const over = allowance == null ? null : growth - allowance;
-  if (growth >= END_ABOVE) return { level: 'red', why: `+${round1(growth)} cm above baseline`, growth, allowance, over };
-  if (weekAvg != null && weekAvg >= endWeight) return { level: 'red', why: `Weight at ${L1(endWeight)} kg`, growth, allowance, over };
+  if (growth >= END_ABOVE) return { level: 'red', reason: 'growth', why: `+${round1(growth)} cm above baseline`, growth, allowance, over };
+  if (weekAvg != null && weekAvg >= endWeight) return { level: 'red', reason: 'weight', why: `Weight at ${L1(endWeight)} kg`, growth, allowance, over };
   if (over == null) return { level: 'none', growth, allowance, over };
   return { level: over > OVER_LIMIT ? 'orange' : 'green', growth, allowance, over };
 }

@@ -79,7 +79,7 @@ export async function turnLockOn(newSecret) {
   return true;
 }
 
-const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, body: [], hidden: {}, notes: {} });
+const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, unit: 'cm', units: {}, body: [], hidden: {}, notes: {} });
 
 function newData() {
   return {
@@ -168,6 +168,9 @@ function cleanLog() {
   if (!(L.baseW && num(L.baseW.kg, 20, 400))) L.baseW = null;
   if (!(L.baseWaist && num(L.baseWaist.a, 30, 250) && num(L.baseWaist.b, 30, 250))) L.baseWaist = null;
   if (!num(L.targetKg, 20, 400)) L.targetKg = 70;
+  if (L.unit !== 'in') L.unit = 'cm';
+  if (!L.units || typeof L.units !== 'object') L.units = {};
+  for (const k of Object.keys(L.units)) if (L.units[k] !== 'cm' && L.units[k] !== 'in') delete L.units[k];
   if (!L.hidden || typeof L.hidden !== 'object') L.hidden = {};
   if (!L.notes || typeof L.notes !== 'object') L.notes = {};
   data.log = L;
@@ -875,6 +878,13 @@ export function saveBody(part, date, a, b = null, id = null) {
 }
 export function deleteBody(id) { data.log.body = data.log.body.filter((e) => e.id !== id); touch(); }
 export function setTargetKg(kg) { data.log.targetKg = num2(kg); touch(); }
+/** key null = every measurement (also clears the per-part choices); otherwise just that part or 'waist'. */
+export function setUnit(key, unit) {
+  const L = data.log;
+  if (unit !== 'cm' && unit !== 'in') return;
+  if (!key) { L.unit = unit; L.units = {}; } else if (unit === L.unit) delete L.units[key]; else L.units[key] = unit;
+  touch();
+}
 export function setPartHidden(part, hidden) { if (hidden) data.log.hidden[part] = true; else delete data.log.hidden[part]; touch(); }
 export function setLogNote(tab, text) { const t = String(text).trim(); if (t) data.log.notes[tab] = t; else delete data.log.notes[tab]; touch(); }
 

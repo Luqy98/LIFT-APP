@@ -410,3 +410,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.47.6
 - Log charts show your baseline as a grey dashed line (weight chart and both waist charts) once it is set, with a legend under each chart.
+
+## 2.48.0
+- Centimetres or inches, per measurement: the waist and every body part can each be switched on its own (Units link), and the Body tab has an "All units" link to set everything at once.
+- Readings are always stored in cm, so switching never loses or changes anything; entries, charts, baselines and allowances all show in the chosen unit.

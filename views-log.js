@@ -13,32 +13,43 @@ let showAllWeeks = false;
 let noteOpen = false;
 
 const kg = (n) => (n == null ? '–' : `${L.round1(n)} kg`);
-const cm = (n) => (n == null ? '–' : `${L.round1(n)} cm`);
+// Measurements are stored in cm. Each part (and the waist) can be shown and entered in cm or inches; U() converts both ways.
+const IN = 2.54;
+const trim = (x, d) => String(Number(x.toFixed(d)));
+function U(key) {
+  const log = S.logData();
+  const u = (log.units && log.units[key]) || log.unit || 'cm';
+  const inch = u === 'in', dp = inch ? 2 : 1;
+  const to = (c) => (inch ? c / IN : c);
+  const from = (x) => (inch ? x * IN : x);
+  const n = (c) => (c == null ? '–' : trim(to(c), dp));
+  return { u, inch, to, from, n, v: (c) => (c == null ? '–' : `${n(c)} ${u}`), d: (c) => fmtSign(to(c), dp), fmtY: (y) => trim(y, dp) };
+}
 const day = (key) => fmtDate(L.parseDay(key).toISOString());
 const today = () => L.dayKey();
 
 // ---- Readings dialog: a date plus 3 readings for each group ------------------------------------
-async function readingsDialog({ title, groups, initial = {}, lo, hi, unit = 'cm', date = today() }) {
+async function readingsDialog({ title, groups, initial = {}, lo, hi, un, date = today() }) {
   const fields = [{ key: 'date', label: 'Date', type: 'date', value: initial.date || date, max: today() }];
   for (const g of groups) for (let i = 0; i < 3; i++) {
-    fields.push({ key: `${g.key}${i}`, label: `${g.label} · reading ${i + 1}`, inputmode: 'decimal', value: initial[g.key]?.[i] ?? '', placeholder: unit, hint: i === 0 ? g.hint : undefined });
+    fields.push({ key: `${g.key}${i}`, label: `${g.label} · reading ${i + 1}`, inputmode: 'decimal', value: initial[g.key]?.[i] != null ? un.n(initial[g.key][i]) : '', placeholder: un.u, hint: i === 0 ? g.hint : undefined });
   }
   const out = await formDialog({
     title, ok: 'Save', fields,
-    message: 'Take 3 readings. You can leave a reading blank if you only took 1 or 2; the app uses the average.',
+    message: `Take 3 readings in ${un.inch ? 'inches' : 'centimetres'}. You can leave a reading blank if you only took 1 or 2; the app uses the average.`,
     validate: (v) => {
       if (!L.DAY_RE.test(v.date || '')) return 'Pick a date.';
       for (const g of groups) {
         const r = [0, 1, 2].map((i) => parseNum(v[`${g.key}${i}`])).filter((x) => x != null);
         if (!r.length) return `Enter at least one reading for ${g.label.toLowerCase()}.`;
-        if (r.some((x) => x < lo || x > hi)) return `Readings for ${g.label.toLowerCase()} should be between ${lo} and ${hi} ${unit}.`;
+        if (r.some((x) => un.from(x) < lo || un.from(x) > hi)) return `Readings for ${g.label.toLowerCase()} should be between ${un.n(lo)} and ${un.n(hi)} ${un.u}.`;
       }
       return null;
     },
   });
   if (!out) return null;
   const res = { date: out.date };
-  for (const g of groups) res[g.key] = [0, 1, 2].map((i) => parseNum(out[`${g.key}${i}`])).filter((x) => x != null);
+  for (const g of groups) res[g.key] = [0, 1, 2].map((i) => parseNum(out[`${g.key}${i}`])).filter((x) => x != null).map(un.from);
   return res;
 }
 
@@ -81,7 +92,7 @@ const logRow = (main, side, onclick, sub, subSide) => {
 };
 
 const legend = (items) => h('div', { class: 'log-legend' }, items.map(([label, cls]) => h('span', {}, h('i', { class: cls || '' }), label)));
-const pt = (e, y, detail) => ({ t: L.parseDay(e.date).getTime(), y, title: `${L.round1(y)}`, detail: `${day(e.date)}${detail ? ' · ' + detail : ''}` });
+const pt = (e, y, detail, fmtY = (v) => String(L.round1(v))) => ({ t: L.parseDay(e.date).getTime(), y, title: fmtY(y), detail: `${day(e.date)}${detail ? ' · ' + detail : ''}` });
 
 // ---- Weight tab -----------------------------------------------------------------------------------
 async function addWeight(entry = null) {
@@ -180,10 +191,21 @@ function weightTab() {
 }
 
 // ---- Waist tab --------------------------------------------------------------------------------------
+async function pickUnit(key, name) {
+  const cur = key ? U(key).u : null;
+  const c = await choiceSheet({
+    title: key ? `${name} Units` : 'Units For Every Measurement',
+    message: key ? 'Your readings are kept as they are; only how they are shown and entered changes.' : 'This sets the waist and every body part at once. You can still change any one of them afterwards.',
+    options: [{ label: 'Centimetres (cm)', value: 'cm', selected: cur === 'cm' }, { label: 'Inches (in)', value: 'in', selected: cur === 'in' }],
+  });
+  if (!c) return;
+  S.setUnit(key, c); nav.refresh();
+}
+
 const SITES = [{ key: 'a', label: 'Navel' }, { key: 'b', label: '5 cm below navel' }];
 
 async function addWaist(entry = null) {
-  const v = await readingsDialog({ title: entry ? 'Edit waist entry' : 'Add waist entry', groups: SITES.map((s) => ({ key: s.key, label: s.label })), initial: entry || {}, lo: 40, hi: 200 });
+  const v = await readingsDialog({ title: entry ? 'Edit waist entry' : 'Add waist entry', groups: SITES.map((s) => ({ key: s.key, label: s.label })), initial: entry || {}, lo: 40, hi: 200, un: U('waist') });
   if (!v) return;
   S.saveWaist(v.date, v.a, v.b, entry?.id || null);
   toast('Waist entry saved'); nav.refresh();
@@ -192,27 +214,28 @@ async function addWaist(entry = null) {
 async function setWaistBaseline(latest) {
   const log = S.logData();
   if (!latest) { toast('Add a waist entry first'); return; }
+  const un = U('waist');
   const a = L.avg(latest.a), b = L.avg(latest.b);
   if (log.baseWaist) {
     const sure = await confirmDialog({
       title: 'Change the baseline?',
-      message: `Are you sure you want to change the baseline waist? It is ${cm(log.baseWaist.a)} at the navel and ${cm(log.baseWaist.b)} at 5 cm below (locked ${day(log.baseWaist.date)}). Every allowance and status badge is measured from it, so changing it moves them all.`,
+      message: `Are you sure you want to change the baseline waist? It is ${un.v(log.baseWaist.a)} at the navel and ${un.v(log.baseWaist.b)} at 5 cm below (locked ${day(log.baseWaist.date)}). Every allowance and status badge is measured from it, so changing it moves them all.`,
       ok: 'Yes, change it', danger: true,
     });
     if (!sure) return;
     const v = await formDialog({
       title: 'New baseline waist', ok: 'Lock baseline',
       message: `Filled in from your latest entry (${day(latest.date)}). Change the numbers if you want different ones.`,
-      fields: [{ key: 'a', label: 'Navel (cm)', inputmode: 'decimal', value: L.round1(a) }, { key: 'b', label: '5 cm below navel (cm)', inputmode: 'decimal', value: L.round1(b) }],
-      validate: (x) => { const p = parseNum(x.a), q = parseNum(x.b); return p == null || q == null || p < 40 || p > 200 || q < 40 || q > 200 ? 'Enter both measurements in cm.' : null; },
+      fields: [{ key: 'a', label: `Navel (${un.u})`, inputmode: 'decimal', value: un.n(a) }, { key: 'b', label: `5 cm below navel (${un.u})`, inputmode: 'decimal', value: un.n(b) }],
+      validate: (x) => { const p = parseNum(x.a), q = parseNum(x.b); return p == null || q == null || un.from(p) < 40 || un.from(p) > 200 || un.from(q) < 40 || un.from(q) > 200 ? `Enter both measurements in ${un.inch ? 'inches' : 'cm'}.` : null; },
     });
     if (!v) return;
-    S.setBaseWaist(parseNum(v.a), parseNum(v.b), latest.date); toast('Baseline waist changed and locked'); nav.refresh();
+    S.setBaseWaist(un.from(parseNum(v.a)), un.from(parseNum(v.b)), latest.date); toast('Baseline waist changed and locked'); nav.refresh();
     return;
   }
   const ok = await confirmDialog({
     title: 'Set baseline waist?',
-    message: `Your baseline will be ${cm(a)} at the navel and ${cm(b)} at 5 cm below, from ${day(latest.date)}. It will be locked; changing it later asks you to confirm.`,
+    message: `Your baseline will be ${un.v(a)} at the navel and ${un.v(b)} at 5 cm below, from ${day(latest.date)}. It will be locked; changing it later asks you to confirm.`,
     ok: 'Lock baseline',
   });
   if (!ok) return;
@@ -221,13 +244,14 @@ async function setWaistBaseline(latest) {
 
 function waistTab() {
   const log = S.logData();
+  const un = U('waist');
   const weeks = L.weeklyWeights(log.weight);
   const cur = L.currentWeek(weeks);
   const latest = log.waist[log.waist.length - 1] || null;
   const bw = log.baseW, bwst = log.baseWaist;
   const out = [];
   out.push(h('div', { class: 'log-bar' }, addBtn('Add waist entry', () => addWaist()),
-    h('div', { class: 'log-links' }, opt(bwst ? 'Change baseline' : 'Set baseline', () => setWaistBaseline(latest)))));
+    h('div', { class: 'log-links' }, opt(bwst ? 'Change baseline' : 'Set baseline', () => setWaistBaseline(latest)), opt(`Units: ${un.u}`, () => pickUnit('waist', 'Waist'), 'Change waist units'))));
 
   const missing = [];
   if (!bwst) missing.push('a waist baseline (Set baseline above, from your latest entry)');
@@ -241,22 +265,22 @@ function waistTab() {
     const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg, endWeight: log.targetKg });
     const rows = [];
     rows.push(h('div', { class: 'log-part-head' },
-      h('div', {}, h('div', { class: 'tile-label', text: site.label }), h('div', { class: 'log-big', text: cm(value) })),
+      h('div', {}, h('div', { class: 'tile-label', text: site.label }), h('div', { class: 'log-big', text: un.v(value) })),
       h('span', { class: 'log-badge is-' + st.level, text: L.LEVEL_TEXT[st.level] })));
     if (st.growth != null) {
-      const allow = st.allowance == null ? null : `Allowance +${L.round1(st.allowance)} cm`;
-      const over = st.over == null ? '' : st.over > 0 ? ` · ${L.round1(st.over)} cm over` : ` · ${L.round1(-st.over)} cm spare`;
-      rows.push(h('div', { class: 'card-note', text: `${fmtSign(st.growth)} cm vs baseline (${cm(bwst[site.key])})${allow ? ' · ' + allow + over : ''}` }));
+      const allow = st.allowance == null ? null : `Allowance +${un.n(st.allowance)} ${un.u}`;
+      const over = st.over == null ? '' : st.over > 0 ? ` · ${un.n(st.over)} ${un.u} over` : ` · ${un.n(-st.over)} ${un.u} spare`;
+      rows.push(h('div', { class: 'card-note', text: `${un.d(st.growth)} ${un.u} vs baseline (${un.v(bwst[site.key])})${allow ? ' · ' + allow + over : ''}` }));
     }
-    if (st.why) rows.push(h('div', { class: 'card-note', text: st.why }));
+    if (st.why) rows.push(h('div', { class: 'card-note', text: st.reason === 'growth' ? `${un.d(st.growth)} ${un.u} above baseline` : st.why }));
     // Chart: waist per entry against baseline + allowance for that entry's week.
-    const pts = log.waist.map((e) => pt(e, L.avg(e[site.key])));
-    const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: bwst[site.key] + al }; }).filter(Boolean) : [];
+    const pts = log.waist.map((e) => pt(e, un.to(L.avg(e[site.key])), '', un.fmtY));
+    const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: un.to(bwst[site.key] + al) }; }).filter(Boolean) : [];
     if (pts.length > 1) {
       const ex = [], keys = [['Waist']];
-      if (bwst) { ex.push({ points: [{ t: pts[0].t, y: bwst[site.key] }, { t: pts[pts.length - 1].t, y: bwst[site.key] }], cls: 'x-base' }); keys.push(['Baseline', 'x-base']); }
+      if (bwst) { ex.push({ points: [{ t: pts[0].t, y: un.to(bwst[site.key]) }, { t: pts[pts.length - 1].t, y: un.to(bwst[site.key]) }], cls: 'x-base' }); keys.push(['Baseline', 'x-base']); }
       if (lim.length > 1) { ex.push({ points: lim, cls: 'x-limit' }); keys.push(['Allowance limit', 'x-limit']); }
-      rows.push(lineChart({ points: pts, unit: ' cm', label: `${site.label} waist`, extra: ex }));
+      rows.push(lineChart({ points: pts, unit: ` ${un.u}`, label: `${site.label} waist`, extra: ex }));
       if (ex.length) rows.push(legend(keys));
     }
     out.push(h('section', { class: 'card' }, ...rows));
@@ -264,14 +288,14 @@ function waistTab() {
 
   const list = [...log.waist].reverse();
   out.push(h('details', { class: 'card' }, h('summary', { text: `Entries (${list.length})`, class: 'card-title log-sum' }),
-    h('div', { class: 'log-rows log-gap' }, list.map((e) => logRow(day(e.date), `${L.round1(L.avg(e.a))} / ${L.round1(L.avg(e.b))} cm`, () => entryMenu(`${day(e.date)} · ${cm(L.avg(e.a))} / ${cm(L.avg(e.b))}`, () => addWaist(e), () => S.deleteWaist(e.id)))))));
+    h('div', { class: 'log-rows log-gap' }, list.map((e) => logRow(day(e.date), `${un.n(L.avg(e.a))} / ${un.n(L.avg(e.b))} ${un.u}`, () => entryMenu(`${day(e.date)} · ${un.v(L.avg(e.a))} / ${un.v(L.avg(e.b))}`, () => addWaist(e), () => S.deleteWaist(e.id)))))));
   return out;
 }
 
 // ---- Body tab ---------------------------------------------------------------------------------------
 async function addBody(part, entry = null) {
   const groups = part.sides ? [{ key: 'a', label: 'Left' }, { key: 'b', label: 'Right' }] : [{ key: 'a', label: part.name }];
-  const v = await readingsDialog({ title: `${entry ? 'Edit' : 'Add'} ${part.name}`, groups, initial: entry || {}, lo: 5, hi: 200 });
+  const v = await readingsDialog({ title: `${entry ? 'Edit' : 'Add'} ${part.name}`, groups, initial: entry || {}, lo: 5, hi: 200, un: U(part.key) });
   if (!v) return;
   S.saveBody(part.key, v.date, v.a, part.sides ? v.b : null, entry?.id || null);
   toast(`${part.name} saved`); nav.refresh();
@@ -279,11 +303,12 @@ async function addBody(part, entry = null) {
 
 const openParts = new Set();
 function partCard(part, entries, hidden) {
+  const un = U(part.key);
   const last = entries[entries.length - 1], prev = entries[entries.length - 2];
   const val = (e, k) => (e && e[k] ? L.avg(e[k]) : null);
-  const bits = (k) => { const v = val(last, k), p = val(prev, k); return v == null ? null : `${L.round1(v)} cm${p != null ? ` (${fmtSign(v - p)})` : ''}`; };
-  const chg = (k) => { const v = val(last, k), p = val(prev, k); return v == null || p == null ? null : fmtSign(v - p); };
-  const sideBig = last ? `L ${L.round1(val(last, 'a'))} · R ${L.round1(val(last, 'b'))} cm` : '–';
+  const bits = (k) => { const v = val(last, k), p = val(prev, k); return v == null ? null : `${un.v(v)}${p != null ? ` (${un.d(v - p)})` : ''}`; };
+  const chg = (k) => { const v = val(last, k), p = val(prev, k); return v == null || p == null ? null : un.d(v - p); };
+  const sideBig = last ? `L ${un.n(val(last, 'a'))} · R ${un.n(val(last, 'b'))} ${un.u}` : '–';
   const sideNote = last ? `Last measured ${day(last.date)}${prev ? ` · L ${chg('a')} · R ${chg('b')}` : ''}` : 'Not measured yet';
   const open = !hidden && openParts.has(part.key);
   const toggle = () => { if (open) openParts.delete(part.key); else openParts.add(part.key); nav.refresh(); };
@@ -301,14 +326,14 @@ function partCard(part, entries, hidden) {
   if (open) {
     kids.push(h('details', { class: 'log-how' }, h('summary', { text: 'How to measure' }), h('p', { text: part.how }), h('p', { text: L.BODY_EVERY })));
     if (entries.length > 1) {
-      const pts = entries.map((e) => pt(e, L.avg(e.a), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))}` : ''));
-      const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: L.avg(e.b) })), cls: 'x-second', dots: true }] : [];
-      kids.push(lineChart({ points: pts, unit: ' cm', label: `${part.name} over time`, height: 150, extra: second }));
+      const pts = entries.map((e) => pt(e, un.to(L.avg(e.a)), part.sides ? `L ${un.n(L.avg(e.a))} · R ${un.n(L.avg(e.b || []))}` : '', un.fmtY));
+      const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: un.to(L.avg(e.b)) })), cls: 'x-second', dots: true }] : [];
+      kids.push(lineChart({ points: pts, unit: ` ${un.u}`, label: `${part.name} over time`, height: 150, extra: second }));
       if (part.sides) kids.push(legend([['Left'], ['Right', 'x-second']]));
     }
     if (entries.length) kids.push(h('details', { class: 'log-how' }, h('summary', { text: `History (${entries.length})` }),
-      h('div', { class: 'log-rows is-small log-gap' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${L.round1(L.avg(e.a))} · R ${L.round1(L.avg(e.b || []))} cm` : `${L.round1(L.avg(e.a))} cm`, () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
-    kids.push(h('div', { class: 'log-bar' }, h('span'), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
+      h('div', { class: 'log-rows is-small log-gap' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${un.n(L.avg(e.a))} · R ${un.n(L.avg(e.b || []))} ${un.u}` : un.v(L.avg(e.a)), () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
+    kids.push(h('div', { class: 'log-bar' }, opt(`Units: ${un.u}`, () => pickUnit(part.key, part.name), `Change ${part.name} units`), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
   }
   return h('section', { class: 'card' }, ...kids);
 }
@@ -317,7 +342,10 @@ function bodyTab() {
   const log = S.logData();
   const of = (k) => log.body.filter((e) => e.part === k);
   const vis = L.BODY_PARTS.filter((p) => !log.hidden[p.key]), hid = L.BODY_PARTS.filter((p) => log.hidden[p.key]);
-  const out = vis.map((p) => partCard(p, of(p.key), false));
+  const all = ['waist', ...L.BODY_PARTS.map((p) => p.key)].map((k) => U(k).u);
+  const mixed = new Set(all).size > 1;
+  const out = [h('div', { class: 'log-bar' }, h('span', { class: 'card-note', text: 'Tap a part to open it' }), opt(`All units: ${mixed ? 'mixed' : all[0]}`, () => pickUnit(null), 'Change units for everything'))];
+  out.push(...vis.map((p) => partCard(p, of(p.key), false)));
   if (!vis.length) out.push(emptyState('Everything is hidden', 'Show a body part below to track it again.'));
   if (hid.length) out.push(h('details', { class: 'card' }, h('summary', { text: `Hidden (${hid.length})`, class: 'card-title log-sum' }),
     h('div', { class: 'log-stack' }, hid.map((p) => partCard(p, of(p.key), true)))));
