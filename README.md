@@ -399,3 +399,8 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.47.3
 - Body tab: each part starts collapsed, showing just its latest value, when it was last measured and the change. Tap it to open How to measure, the chart and the history; tap again to close.
 - Smaller text in the history lists.
+
+## 2.47.4
+- Body parts: How to measure and History are drop-downs again (accent colour) inside the opened part; the chart stays visible.
+- Set baseline / Change baseline and Target are accent coloured with a small pencil, so they read as tappable options.
+- Default notes say "target weight" instead of 70 kg.

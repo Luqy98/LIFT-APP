@@ -1,1 +1,1 @@
-Build 86: LIFT 2.47.3
+Build 87: LIFT 2.47.4

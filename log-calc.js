@@ -93,7 +93,7 @@ Baseline
 • Permanent. Never reset it.
 
 End the bulk if
-• You hit 70 kg, or the waist rule says so`,
+• You hit your target weight, or the waist rule says so`,
   waist: `Waist Tracking
 Measure weekly, the same morning as your weigh-in: fasted and after the toilet.
 • Site 1: around the navel
@@ -116,7 +116,7 @@ Mini cut if
 
 End the bulk if
 • Either site reaches +4 cm above baseline, OR
-• You hit 70 kg`,
+• You hit your target weight`,
   body: `Body Measurements
 ${BODY_EVERY}
 • Measure relaxed unless a part says otherwise, tape snug but not tight

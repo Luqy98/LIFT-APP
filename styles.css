@@ -1212,3 +1212,8 @@ details.card { display: block; }
 .log-rows .log-row-side { font-weight: 550; }
 .log-part-head .log-add { margin-left: 8px; }
 @media (prefers-reduced-motion: reduce) { .log-chev { transition: none; } }
+
+/* 2.47.4 */
+.log-link.is-opt { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+.log-link.is-opt svg { opacity: 0.8; }
+.log-link.is-opt:active { filter: brightness(1.2); }
