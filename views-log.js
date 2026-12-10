@@ -270,7 +270,7 @@ function waistTab() {
       h('span', { class: 'log-badge is-' + st.level, text: L.LEVEL_TEXT[st.level] })));
     if (st.growth != null) {
       const allow = st.allowance == null ? null : `Allowance +${un.n(st.allowance)} ${un.u}`;
-      const over = st.over == null ? '' : st.over > L.OVER_LIMIT ? ` · ${un.n(st.over)} ${un.u} over` : st.over > 0 ? ` · ${un.n(st.over)} ${un.u} over, inside the ${un.v(L.OVER_LIMIT)} margin` : ` · ${un.n(-st.over)} ${un.u} spare`;
+      const over = st.over == null ? '' : st.over > L.OVER_LIMIT ? ` · ${un.n(st.over)} ${un.u} over` : ` · ${un.n(Math.max(0, -st.over))} ${un.u} spare`;
       rows.push(h('div', { class: 'card-note', text: `${un.d(st.growth)} ${un.u} vs baseline (${un.v(bwst[site.key])})${allow ? ' · ' + allow + over : ''}` }));
     }
     if (st.why) rows.push(h('div', { class: 'card-note', text: st.reason === 'growth' ? `${un.d(st.growth)} ${un.u} above baseline` : st.why }));

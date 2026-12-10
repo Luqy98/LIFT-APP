@@ -425,3 +425,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.49.1
 - Single-site body parts (neck, shoulders, chest) now match the L/R ones: small value line, and the change sits next to "Last measured".
 - Waist badge text says when a site is over its allowance but still inside the 1 cm margin (which is why the badge stays green).
+
+## 2.50.0
+- Strict waist rule: a site is now orange (mini cut) as soon as it is over its allowance by any amount. The 1 cm margin is gone, so the rule is exactly 1 cm per 2 kg. The default waist note and the Share-with-Claude text say the same.

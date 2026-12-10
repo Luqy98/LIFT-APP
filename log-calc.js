@@ -2,7 +2,7 @@
 import { weekStart } from './calc.js';
 
 export const CM_PER_KG = 0.5;   // 1 cm of waist for every 2 kg gained
-export const OVER_LIMIT = 1;    // more than this far over the allowance = mini cut
+export const OVER_LIMIT = 0.005; // strict: any amount over the allowance (beyond rounding) = mini cut
 export const END_ABOVE = 4;     // this far above baseline = end the bulk
 export const END_WEIGHT = 70;   // kg: the default end-of-bulk weight (you can change it in the Weight tab)
 
@@ -110,7 +110,7 @@ Allowance
 • e.g. +2 kg = up to +1 cm, +4 kg = up to +2 cm
 
 Mini cut if
-• Either site is more than 1 cm over its allowance, OR
+• Either site is over its allowance by any amount, OR
 • Waist is rising while lifts stall (your call)
 • Cut until back within the allowance
 
