@@ -259,6 +259,14 @@ function waistTab() {
   if (!bw) missing.push('a weight baseline (on the Weight tab)');
   if (!cur) missing.push('a weigh-in');
   if (missing.length) out.push(h('p', { class: 'card-note', text: `For the status badges, you still need ${missing.join(', ')}.` }));
+  if (bw && cur) {
+    const d = cur.avg - bw.kg, al = L.allowanceFor(cur.avg, bw.kg);
+    const kgs = (x) => `${x > 0 ? '+' : x < 0 ? '\u2212' : ''}${L.round1(Math.abs(x))} kg`;
+    out.push(h('section', { class: 'card' },
+      h('div', { class: 'tile-label', text: cur.isCurrent ? 'Weight this week' : 'Weight, latest week' }),
+      h('div', { class: 'log-big is-sm', text: `${L.round1(cur.avg)} kg (${kgs(d)})` }),
+      h('div', { class: 'card-note', text: `Baseline ${L.round1(bw.kg)} kg \u00b7 weekly average ${kgs(d)} from baseline, so each site is allowed up to +${un.n(al)} ${un.u} from its baseline${d <= 0 ? ' (no allowance while at or below baseline weight)' : ''}.` })));
+  }
   if (!latest) { out.push(emptyState('No waist entries yet', 'Measure weekly, 3 readings at each site, and the status badges appear here.')); return out; }
 
   for (const site of SITES) {

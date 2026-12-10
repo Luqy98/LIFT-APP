@@ -428,3 +428,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.50.0
 - Strict waist rule: a site is now orange (mini cut) as soon as it is over its allowance by any amount. The 1 cm margin is gone, so the rule is exactly 1 cm per 2 kg. The default waist note and the Share-with-Claude text say the same.
+
+## 2.50.1
+- Waist tab: a summary card above the site cards shows the weekly average weight, how far it has moved from the baseline weight, and the waist allowance that gives (the same weight the badges use).
