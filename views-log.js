@@ -270,7 +270,7 @@ function waistTab() {
       h('span', { class: 'log-badge is-' + st.level, text: L.LEVEL_TEXT[st.level] })));
     if (st.growth != null) {
       const allow = st.allowance == null ? null : `Allowance +${un.n(st.allowance)} ${un.u}`;
-      const over = st.over == null ? '' : st.over > 0 ? ` · ${un.n(st.over)} ${un.u} over` : ` · ${un.n(-st.over)} ${un.u} spare`;
+      const over = st.over == null ? '' : st.over > L.OVER_LIMIT ? ` · ${un.n(st.over)} ${un.u} over` : st.over > 0 ? ` · ${un.n(st.over)} ${un.u} over, inside the ${un.v(L.OVER_LIMIT)} margin` : ` · ${un.n(-st.over)} ${un.u} spare`;
       rows.push(h('div', { class: 'card-note', text: `${un.d(st.growth)} ${un.u} vs baseline (${un.v(bwst[site.key])})${allow ? ' · ' + allow + over : ''}` }));
     }
     if (st.why) rows.push(h('div', { class: 'card-note', text: st.reason === 'growth' ? `${un.d(st.growth)} ${un.u} above baseline` : st.why }));
@@ -307,15 +307,15 @@ function partCard(part, entries, hidden) {
   const un = U(part.key);
   const last = entries[entries.length - 1], prev = entries[entries.length - 2];
   const val = (e, k) => (e && e[k] ? L.avg(e[k]) : null);
-  const bits = (k) => { const v = val(last, k), p = val(prev, k); return v == null ? null : `${un.v(v)}${p != null ? ` (${un.d(v - p)})` : ''}`; };
   const chg = (k) => { const v = val(last, k), p = val(prev, k); return v == null || p == null ? null : un.d(v - p); };
   const sideBig = last ? `L ${un.n(val(last, 'a'))} · R ${un.n(val(last, 'b'))} ${un.u}` : '–';
+  const oneNote = last ? `Last measured ${day(last.date)}${prev ? ` · ${chg('a')}` : ''}` : 'Not measured yet';
   const sideNote = last ? `Last measured ${day(last.date)}${prev ? ` · L ${chg('a')} · R ${chg('b')}` : ''}` : 'Not measured yet';
   const open = !hidden && openParts.has(part.key);
   const toggle = () => { if (open) openParts.delete(part.key); else openParts.add(part.key); nav.refresh(); };
   const info = [h('span', { class: 'card-title', text: part.name }),
-    last ? h('div', { text: part.sides ? sideBig : bits('a'), class: 'log-big' + (part.sides ? ' is-sm' : '') }) : null];
-  const noteText = part.sides ? sideNote : last ? `Last measured ${day(last.date)}` : 'Not measured yet';
+    last ? h('div', { text: part.sides ? sideBig : un.v(val(last, 'a')), class: 'log-big is-sm' }) : null];
+  const noteText = part.sides ? sideNote : oneNote;
   // The note sits under the title row so it gets the card's full width (L and R changes stay on one line).
   const note = hidden ? h('div', { class: 'card-note', text: noteText }) : h('button', { class: 'log-part-note', type: 'button', onclick: toggle, tabindex: '-1', 'aria-hidden': 'true', text: noteText });
   const head = h('div', { class: 'log-part-head' },

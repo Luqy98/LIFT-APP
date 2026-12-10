@@ -421,3 +421,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.49.0
 - Body parts can be reordered: a Reorder link on the Body tab opens a drag-to-reorder list. The order also applies to the Share-with-Claude export and is kept in backups.
+
+## 2.49.1
+- Single-site body parts (neck, shoulders, chest) now match the L/R ones: small value line, and the change sits next to "Last measured".
+- Waist badge text says when a site is over its allowance but still inside the 1 cm margin (which is why the badge stays green).
