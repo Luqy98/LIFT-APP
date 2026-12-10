@@ -1165,7 +1165,7 @@ textarea, .notes { overscroll-behavior: contain; touch-action: pan-y; }
 .log-part-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .log-big { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .log-how { font-size: 13.5px; color: var(--ink2); line-height: 1.4; }
-.log-how > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--accent); }
+.log-how > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--ink2); }
 .log-more { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 13.5px; padding: 6px 2px; text-align: left; }
 .log-sum { cursor: pointer; }
 .log-gap { margin-top: 8px; }
@@ -1224,3 +1224,7 @@ details.card { display: block; }
 /* 2.47.6: baseline line on log charts */
 .chart-svg .line-extra.x-base { stroke: var(--muted); stroke-dasharray: 7 5; stroke-width: 1.5; }
 .log-legend i.x-base { border-top: 2.5px dashed var(--muted); }
+
+/* Dialogs with a pinned top (message + first fields) and pinned buttons */
+.sheet-pinned { display: flex; flex-direction: column; gap: 12px; }
+.sheet-foot .form-err:empty { display: none; }

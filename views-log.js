@@ -35,7 +35,7 @@ async function readingsDialog({ title, groups, initial = {}, lo, hi, un, date = 
     fields.push({ key: `${g.key}${i}`, label: `${g.label} · reading ${i + 1}`, inputmode: 'decimal', value: initial[g.key]?.[i] != null ? un.n(initial[g.key][i]) : '', placeholder: un.u, hint: i === 0 ? g.hint : undefined });
   }
   const out = await formDialog({
-    title, ok: 'Save', fields,
+    title, ok: 'Save', fields, pinFields: 1,
     message: `Take 3 readings in ${un.inch ? 'inches' : 'centimetres'}. You can leave a reading blank if you only took 1 or 2; the app uses the average.`,
     validate: (v) => {
       if (!L.DAY_RE.test(v.date || '')) return 'Pick a date.';

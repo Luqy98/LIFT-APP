@@ -238,7 +238,7 @@ export function sortableList(rows, onChange) {
   return list;
 }
 
-export function sheet(content, { title: rawTitle, onClose, wide = false, footer = null } = {}) {
+export function sheet(content, { title: rawTitle, onClose, wide = false, footer = null, top = null } = {}) {
   const title = rawTitle ? titleCase(rawTitle) : rawTitle;
   // Tapping the dim background only closes the sheet: it closes on the click itself (which the backdrop swallows), so the tap never reaches what's behind.
   let downOnBackdrop = false;
@@ -249,7 +249,8 @@ export function sheet(content, { title: rawTitle, onClose, wide = false, footer 
     // The grip and title are locked at the top, the options scroll in the middle, and any footer (Cancel, etc.) is locked at the bottom.
     h('div', { class: 'sheet-head' },
       h('div', { class: 'sheet-grip' }),
-      title ? h('h2', { class: 'sheet-title', text: title }) : null),
+      title ? h('h2', { class: 'sheet-title', text: title }) : null,
+      top),
     h('div', { class: 'sheet-body' }, content),
     footer ? h('div', { class: 'sheet-foot' }, footer) : null);
   backdrop.append(panel);
@@ -283,7 +284,8 @@ export function confirmDialog({ title, message, body = null, ok = 'Confirm', can
 }
 
 /** fields: [{key,label,type,value,placeholder,inputmode,hint,autocomplete,min,max}], checks: [{key,label,checked}] -> values | null */
-export function formDialog({ title, message, fields = [], checks = [], ok = 'Save', danger = false, validate }) {
+/** pinFields: keep the message and the first N fields locked above the scrolling part, with the buttons locked below (for long forms). */
+export function formDialog({ title, message, fields = [], checks = [], ok = 'Save', danger = false, validate, pinFields = 0 }) {
   return new Promise((resolve) => {
     let finished = false;
     const finish = (v) => { if (!finished) { finished = true; resolve(v); } };
@@ -296,6 +298,26 @@ export function formDialog({ title, message, fields = [], checks = [], ok = 'Sav
       for (const c of checks) out[c.key] = inputs[c.key].checked;
       return out;
     };
+    const msgNode = message ? h('p', { class: 'sheet-msg', text: message }) : null;
+    const fieldNodes = fields.map((f) => {
+      const inp = f.multiline
+        ? h('textarea', { rows: f.rows || 4, value: f.value ?? '', placeholder: f.placeholder || '', autocapitalize: f.capitalize || 'sentences', autocomplete: 'off' })
+        : h('input', {
+          type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '', inputmode: f.inputmode,
+          autocomplete: f.autocomplete || 'off', autocapitalize: f.capitalize || 'sentences', enterkeyhint: 'done',
+          min: f.min, max: f.max, step: f.step,
+        });
+      inputs[f.key] = inp;
+      return h('label', { class: 'field' }, h('span', { class: 'field-label', text: f.label }), inp, f.hint ? h('span', { class: 'field-hint', text: f.hint }) : null);
+    });
+    const checkNodes = checks.map((c) => {
+      const cb = h('input', { type: 'checkbox', checked: c.checked });
+      inputs[c.key] = cb;
+      return h('label', { class: 'check-row' }, cb, h('span', { text: c.label }));
+    });
+    const cancelBtn = h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: () => { finish(null); close(); } });
+    if (pinFields) { submit.type = 'button'; submit.addEventListener('click', () => form.requestSubmit()); }
+    const actions = h('div', { class: 'sheet-actions' }, cancelBtn, submit);
     const form = h('form', {
       class: 'form', novalidate: true,
       onsubmit: async (e) => {
@@ -312,28 +334,12 @@ export function formDialog({ title, message, fields = [], checks = [], ok = 'Sav
         close();
       },
     },
-    message ? h('p', { class: 'sheet-msg', text: message }) : null,
-    fields.map((f) => {
-      const inp = f.multiline
-        ? h('textarea', { rows: f.rows || 4, value: f.value ?? '', placeholder: f.placeholder || '', autocapitalize: f.capitalize || 'sentences', autocomplete: 'off' })
-        : h('input', {
-          type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '', inputmode: f.inputmode,
-          autocomplete: f.autocomplete || 'off', autocapitalize: f.capitalize || 'sentences', enterkeyhint: 'done',
-          min: f.min, max: f.max, step: f.step,
-        });
-      inputs[f.key] = inp;
-      return h('label', { class: 'field' }, h('span', { class: 'field-label', text: f.label }), inp, f.hint ? h('span', { class: 'field-hint', text: f.hint }) : null);
-    }),
-    checks.map((c) => {
-      const cb = h('input', { type: 'checkbox', checked: c.checked });
-      inputs[c.key] = cb;
-      return h('label', { class: 'check-row' }, cb, h('span', { text: c.label }));
-    }),
-    err,
-    h('div', { class: 'sheet-actions' },
-      h('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: () => { finish(null); close(); } }),
-      submit));
-    const { close } = sheet(form, { title, onClose: () => finish(null) });
+    ...(pinFields ? [] : [msgNode]),
+    ...(pinFields ? fieldNodes.slice(pinFields) : fieldNodes),
+    ...checkNodes,
+    ...(pinFields ? [h('button', { type: 'submit', hidden: true, tabindex: '-1', 'aria-hidden': 'true' })] : [err, actions]));
+    const top = pinFields ? h('div', { class: 'sheet-pinned' }, msgNode, ...fieldNodes.slice(0, pinFields)) : null;
+    const { close } = sheet(form, { title, onClose: () => finish(null), top, footer: pinFields ? [err, actions] : null });
     const first = form.querySelector('input:not([type=checkbox]), textarea');
     if (first) requestAnimationFrame(() => { first.focus(); if (first.select && first.value) first.select(); });
   });
