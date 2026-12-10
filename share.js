@@ -172,7 +172,7 @@ export function buildClaudeFile({ detailWeeks = 12 } = {}) {
     if (wk.length) p(`- Weekly average weight (last ${wk.length} weeks): ${wk.map((w) => `${LG.dayKey(w.start)} ${LG.round1(w.avg)} kg`).join('; ')}`);
     const wa = (lg.waist || []).slice(-12);
     if (wa.length) p(`- Waist entries (navel / below navel): ${wa.map((e) => `${e.date} ${LG.round1(LG.avg(e.a))}/${LG.round1(LG.avg(e.b))} cm`).join('; ')}`);
-    for (const part of LG.BODY_PARTS) {
+    for (const part of LG.orderedParts(lg.order)) {
       const es = (lg.body || []).filter((e) => e.part === part.key).slice(-6);
       if (es.length) p(`- ${part.name}: ${es.map((e) => `${e.date} ${part.sides ? `L ${LG.round1(LG.avg(e.a))} R ${LG.round1(LG.avg(e.b || []))}` : LG.round1(LG.avg(e.a))} cm`).join('; ')}`);
     }

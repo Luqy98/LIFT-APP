@@ -5,6 +5,7 @@ import * as nav from './nav.js';
 import { fmtDate, fmtSign, parseNum } from './calc.js';
 import { lineChart, dataTable } from './charts.js';
 import * as L from './log-calc.js';
+import { openReorder } from './views-reorder.js';
 
 const KEY = 'lift-log-tab';
 let tab = 'weight';
@@ -341,10 +342,12 @@ function partCard(part, entries, hidden) {
 function bodyTab() {
   const log = S.logData();
   const of = (k) => log.body.filter((e) => e.part === k);
-  const vis = L.BODY_PARTS.filter((p) => !log.hidden[p.key]), hid = L.BODY_PARTS.filter((p) => log.hidden[p.key]);
+  const parts = L.orderedParts(log.order), vis = parts.filter((p) => !log.hidden[p.key]), hid = parts.filter((p) => log.hidden[p.key]);
   const all = ['waist', ...L.BODY_PARTS.map((p) => p.key)].map((k) => U(k).u);
   const mixed = new Set(all).size > 1;
-  const out = [h('div', { class: 'log-bar' }, h('span', { class: 'card-note', text: 'Tap a part to open it' }), opt(`All units: ${mixed ? 'mixed' : all[0]}`, () => pickUnit(null), 'Change units for everything'))];
+  const out = [h('div', { class: 'log-bar' }, h('span', { class: 'card-note', text: 'Tap a part to open it' }), h('span', { class: 'log-links' },
+    opt('Reorder', () => openReorder({ title: 'Reorder Body Parts', rows: () => L.orderedParts(S.logData().order).map((p) => ({ id: p.key, name: p.name })), apply: (ids) => S.setPartOrder(ids) }), 'Reorder body parts'),
+    opt(`All units: ${mixed ? 'mixed' : all[0]}`, () => pickUnit(null), 'Change units for everything')))];
   out.push(...vis.map((p) => partCard(p, of(p.key), false)));
   if (!vis.length) out.push(emptyState('Everything is hidden', 'Show a body part below to track it again.'));
   if (hid.length) out.push(h('details', { class: 'card' }, h('summary', { text: `Hidden (${hid.length})`, class: 'card-title log-sum' }),

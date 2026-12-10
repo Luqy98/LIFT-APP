@@ -123,3 +123,10 @@ ${BODY_EVERY}
 • Same side first each time, and the same time of day
 • Hide any part you don't want to track, its history is kept`,
 };
+
+/** Body parts in the user's chosen order (keys not listed keep their default order at the end). */
+export function orderedParts(order) {
+  const o = Array.isArray(order) ? order : [];
+  const rank = (k) => { const i = o.indexOf(k); return i < 0 ? 1e6 + BODY_PARTS.findIndex((p) => p.key === k) : i; };
+  return [...BODY_PARTS].sort((a, b) => rank(a.key) - rank(b.key));
+}

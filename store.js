@@ -79,7 +79,7 @@ export async function turnLockOn(newSecret) {
   return true;
 }
 
-const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, unit: 'cm', units: {}, body: [], hidden: {}, notes: {} });
+const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, unit: 'cm', units: {}, body: [], hidden: {}, order: [], notes: {} });
 
 function newData() {
   return {
@@ -173,6 +173,7 @@ function cleanLog() {
   for (const k of Object.keys(L.units)) if (L.units[k] !== 'cm' && L.units[k] !== 'in') delete L.units[k];
   if (!L.hidden || typeof L.hidden !== 'object') L.hidden = {};
   if (!L.notes || typeof L.notes !== 'object') L.notes = {};
+  L.order = Array.isArray(L.order) ? L.order.filter((k, i, a) => BODY_PARTS.some((p) => p.key === k) && a.indexOf(k) === i) : [];
   data.log = L;
   return JSON.stringify(L) !== before;
 }
@@ -886,6 +887,7 @@ export function setUnit(key, unit) {
   touch();
 }
 export function setPartHidden(part, hidden) { if (hidden) data.log.hidden[part] = true; else delete data.log.hidden[part]; touch(); }
+export function setPartOrder(keys) { data.log.order = keys.filter((k, i, a) => a.indexOf(k) === i); touch(); }
 export function setLogNote(tab, text) { const t = String(text).trim(); if (t) data.log.notes[tab] = t; else delete data.log.notes[tab]; touch(); }
 
 // ---- Deload ------------------------------------------------------------------------------------

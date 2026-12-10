@@ -418,3 +418,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 ## 2.48.1
 - Measurement entry pop-ups keep the title, note and date locked at the top, only the readings scroll, and Cancel/Save stay on screen.
 - "How to measure" and "History" drop-downs are now grey so they stand apart from the purple option links.
+
+## 2.49.0
+- Body parts can be reordered: a Reorder link on the Body tab opens a drag-to-reorder list. The order also applies to the Share-with-Claude export and is kept in backups.
