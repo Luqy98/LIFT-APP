@@ -311,6 +311,20 @@ async function addBody(part, entry = null) {
 }
 
 const openParts = new Set();
+async function setPartTarget(part) {
+  const un = U(part.key), cur = S.logData().targets[part.key];
+  const v = await formDialog({
+    title: `${part.name} Target`, ok: 'Save',
+    message: `The line on the ${part.name.toLowerCase()} chart${part.sides ? ' (used for both sides)' : ''}. Leave it empty to remove the target.`,
+    fields: [{ key: 'n', label: `Target (${un.u})`, inputmode: 'decimal', value: cur == null ? '' : un.to(cur) }],
+    validate: (x) => { if (!String(x.n).trim()) return null; const n = parseNum(x.n); return n == null || un.from(n) < 5 || un.from(n) > 250 ? `Enter a measurement in ${un.u}.` : null; },
+  });
+  if (!v) return;
+  const raw = String(v.n).trim();
+  S.setPartTarget(part.key, raw ? un.from(parseNum(raw)) : null);
+  toast(raw ? 'Target saved' : 'Target removed'); nav.refresh();
+}
+
 function partCard(part, entries, hidden) {
   const un = U(part.key);
   const last = entries[entries.length - 1], prev = entries[entries.length - 2];
@@ -319,6 +333,7 @@ function partCard(part, entries, hidden) {
   const sideBig = last ? `L ${un.n(val(last, 'a'))} · R ${un.n(val(last, 'b'))} ${un.u}` : '–';
   const oneNote = last ? `Last measured ${day(last.date)}${prev ? ` · ${chg('a')}` : ''}` : 'Not measured yet';
   const sideNote = last ? `Last measured ${day(last.date)}${prev ? ` · L ${chg('a')} · R ${chg('b')}` : ''}` : 'Not measured yet';
+  const target = S.logData().targets[part.key];
   const open = !hidden && openParts.has(part.key);
   const toggle = () => { if (open) openParts.delete(part.key); else openParts.add(part.key); nav.refresh(); };
   const info = [h('span', { class: 'card-title', text: part.name }),
@@ -337,12 +352,14 @@ function partCard(part, entries, hidden) {
     if (entries.length > 1) {
       const pts = entries.map((e) => pt(e, un.to(L.avg(e.a)), part.sides ? `L ${un.n(L.avg(e.a))} · R ${un.n(L.avg(e.b || []))}` : '', un.fmtY));
       const second = part.sides ? [{ points: entries.filter((e) => e.b?.length).map((e) => ({ t: L.parseDay(e.date).getTime(), y: un.to(L.avg(e.b)) })), cls: 'x-second', dots: true }] : [];
-      kids.push(lineChart({ points: pts, unit: ` ${un.u}`, label: `${part.name} over time`, height: 150, extra: second }));
-      if (part.sides) kids.push(legend([['Left'], ['Right', 'x-second']]));
+      kids.push(lineChart({ points: pts, unit: ` ${un.u}`, label: `${part.name} over time`, height: 150, extra: second, ...(target != null ? { target: un.to(target), targetNote: '' } : {}) }));
+      const lg = part.sides ? [['Left'], ['Right', 'x-second']] : [];
+      if (target != null) lg.push(['Target', 'x-limit']);
+      if (lg.length) kids.push(legend(lg));
     }
     if (entries.length) kids.push(h('details', { class: 'log-how' }, h('summary', { text: `History (${entries.length})` }),
       h('div', { class: 'log-rows is-small log-gap' }, [...entries].reverse().map((e) => logRow(day(e.date), part.sides ? `L ${un.n(L.avg(e.a))} · R ${un.n(L.avg(e.b || []))} ${un.u}` : un.v(L.avg(e.a)), () => entryMenu(`${part.name} · ${day(e.date)}`, () => addBody(part, e), () => S.deleteBody(e.id)))))));
-    kids.push(h('div', { class: 'log-bar' }, opt(`Units: ${un.u}`, () => pickUnit(part.key, part.name), `Change ${part.name} units`), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
+    kids.push(h('div', { class: 'log-bar' }, opt(target != null ? `Target ${un.v(target)}` : 'Set target', () => setPartTarget(part), `${target != null ? 'Change' : 'Set'} ${part.name} target`), link('Hide', () => { S.setPartHidden(part.key, true); nav.refresh(); }, `Hide ${part.name}`)));
   }
   return h('section', { class: 'card' }, ...kids);
 }

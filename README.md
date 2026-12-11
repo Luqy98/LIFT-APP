@@ -434,3 +434,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.51.0
 - Settings has a new Waist Rules card: change the waist allowance (kg gained per 1 cm, default 2) and the maximum waist gain (default +4 cm). Each change asks "Are you sure?" first, then for the new number. The badges, allowance lines, summary card and Share-with-Claude text all use your values, and they are kept in backups.
+
+## 2.52.0
+- Body parts: the per-part "Units" link is replaced by a per-part target ("Set target" / "Target 40 cm"). The target is drawn as a dashed line on that part's chart and shows in the legend; leave it empty to remove it. For arms, forearms, thighs and calves it applies to both sides. The "All units" switch is unchanged. Targets are kept in backups and appear in the Share-with-Claude export.
