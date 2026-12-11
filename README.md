@@ -431,3 +431,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.50.1
 - Waist tab: a summary card above the site cards shows the weekly average weight, how far it has moved from the baseline weight, and the waist allowance that gives (the same weight the badges use).
+
+## 2.51.0
+- Settings has a new Waist Rules card: change the waist allowance (kg gained per 1 cm, default 2) and the maximum waist gain (default +4 cm). Each change asks "Are you sure?" first, then for the new number. The badges, allowance lines, summary card and Share-with-Claude text all use your values, and they are kept in backups.

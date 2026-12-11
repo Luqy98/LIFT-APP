@@ -260,7 +260,7 @@ function waistTab() {
   if (!cur) missing.push('a weigh-in');
   if (missing.length) out.push(h('p', { class: 'card-note', text: `For the status badges, you still need ${missing.join(', ')}.` }));
   if (bw && cur) {
-    const d = cur.avg - bw.kg, al = L.allowanceFor(cur.avg, bw.kg);
+    const d = cur.avg - bw.kg, al = L.allowanceFor(cur.avg, bw.kg, log.rules.kgPerCm);
     const kgs = (x) => `${x > 0 ? '+' : x < 0 ? '\u2212' : ''}${L.round1(Math.abs(x))} kg`;
     out.push(h('section', { class: 'card' },
       h('div', { class: 'tile-label', text: cur.isCurrent ? 'Weight this week' : 'Weight, latest week' }),
@@ -271,7 +271,7 @@ function waistTab() {
 
   for (const site of SITES) {
     const value = L.avg(latest[site.key]);
-    const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg, endWeight: log.targetKg });
+    const st = L.siteStatus({ value, base: bwst?.[site.key], weekAvg: cur?.avg, baseKg: bw?.kg, endWeight: log.targetKg, rules: log.rules });
     const rows = [];
     rows.push(h('div', { class: 'log-part-head' },
       h('div', {}, h('div', { class: 'tile-label', text: site.label }), h('div', { class: 'log-big', text: un.v(value) })),
@@ -284,7 +284,7 @@ function waistTab() {
     if (st.why) rows.push(h('div', { class: 'card-note', text: st.reason === 'growth' ? `${un.d(st.growth)} ${un.u} above baseline` : st.why }));
     // Chart: waist per entry against baseline + allowance for that entry's week.
     const pts = log.waist.map((e) => pt(e, un.to(L.avg(e[site.key])), '', un.fmtY));
-    const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: un.to(bwst[site.key] + al) }; }).filter(Boolean) : [];
+    const lim = bwst && bw ? log.waist.map((e) => { const al = L.allowanceFor(L.weekAvgAt(weeks, e.date), bw.kg, log.rules.kgPerCm); return al == null ? null : { t: L.parseDay(e.date).getTime(), y: un.to(bwst[site.key] + al) }; }).filter(Boolean) : [];
     if (pts.length > 1) {
       const ex = [], keys = [['Waist']];
       if (bwst) { ex.push({ points: [{ t: pts[0].t, y: un.to(bwst[site.key]) }, { t: pts[pts.length - 1].t, y: un.to(bwst[site.key]) }], cls: 'x-base' }); keys.push(['Baseline', 'x-base']); }

@@ -52,18 +52,19 @@ export function weekAvgAt(weeks, date) {
 }
 
 const L1 = (n) => Math.round(n * 10) / 10;
-export const allowanceFor = (weekAvg, baseKg) => (weekAvg == null || baseKg == null ? null : Math.max(0, (weekAvg - baseKg) * CM_PER_KG));
+export const DEFAULT_RULES = { kgPerCm: 2, maxCm: 4 };   // 1 cm of waist per 2 kg gained; end the bulk at +4 cm
+export const allowanceFor = (weekAvg, baseKg, kgPerCm = DEFAULT_RULES.kgPerCm) => (weekAvg == null || baseKg == null ? null : Math.max(0, (weekAvg - baseKg) / kgPerCm));
 
 /**
  * One waist site's badge. level: 'green' | 'orange' | 'red' | 'none' (no baseline yet).
  * growth = cm above baseline; allowance = cm allowed; over = growth minus allowance.
  */
-export function siteStatus({ value, base, weekAvg, baseKg, endWeight = END_WEIGHT }) {
+export function siteStatus({ value, base, weekAvg, baseKg, endWeight = END_WEIGHT, rules = DEFAULT_RULES }) {
   if (value == null || base == null) return { level: 'none' };
   const growth = value - base;
-  const allowance = allowanceFor(weekAvg, baseKg);
+  const allowance = allowanceFor(weekAvg, baseKg, rules.kgPerCm);
   const over = allowance == null ? null : growth - allowance;
-  if (growth >= END_ABOVE) return { level: 'red', reason: 'growth', why: `+${round1(growth)} cm above baseline`, growth, allowance, over };
+  if (growth >= rules.maxCm) return { level: 'red', reason: 'growth', why: `+${round1(growth)} cm above baseline`, growth, allowance, over };
   if (weekAvg != null && weekAvg >= endWeight) return { level: 'red', reason: 'weight', why: `Weight at ${L1(endWeight)} kg`, growth, allowance, over };
   if (over == null) return { level: 'none', growth, allowance, over };
   return { level: over > OVER_LIMIT ? 'orange' : 'green', growth, allowance, over };

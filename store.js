@@ -79,7 +79,7 @@ export async function turnLockOn(newSecret) {
   return true;
 }
 
-const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, unit: 'cm', units: {}, body: [], hidden: {}, order: [], notes: {} });
+const newLog = () => ({ weight: [], baseW: null, waist: [], baseWaist: null, targetKg: 70, unit: 'cm', units: {}, body: [], hidden: {}, order: [], rules: { kgPerCm: 2, maxCm: 4 }, notes: {} });
 
 function newData() {
   return {
@@ -168,6 +168,7 @@ function cleanLog() {
   if (!(L.baseW && num(L.baseW.kg, 20, 400))) L.baseW = null;
   if (!(L.baseWaist && num(L.baseWaist.a, 30, 250) && num(L.baseWaist.b, 30, 250))) L.baseWaist = null;
   if (!num(L.targetKg, 20, 400)) L.targetKg = 70;
+  L.rules = { kgPerCm: num(L.rules?.kgPerCm, 0.1, 50) ? L.rules.kgPerCm : 2, maxCm: num(L.rules?.maxCm, 0.5, 50) ? L.rules.maxCm : 4 };
   if (L.unit !== 'in') L.unit = 'cm';
   if (!L.units || typeof L.units !== 'object') L.units = {};
   for (const k of Object.keys(L.units)) if (L.units[k] !== 'cm' && L.units[k] !== 'in') delete L.units[k];
@@ -878,6 +879,7 @@ export function saveBody(part, date, a, b = null, id = null) {
   L.body.sort(byDate); touch();
 }
 export function deleteBody(id) { data.log.body = data.log.body.filter((e) => e.id !== id); touch(); }
+export function setLogRules(r) { data.log.rules = { ...data.log.rules, ...r }; touch(); }
 export function setTargetKg(kg) { data.log.targetKg = num2(kg); touch(); }
 /** key null = every measurement (also clears the per-part choices); otherwise just that part or 'waist'. */
 export function setUnit(key, unit) {

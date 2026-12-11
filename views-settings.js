@@ -5,12 +5,34 @@ import { runBackup, deliver } from './backup.js';
 import { buildClaudeFile, claudeFileName } from './share.js';
 import * as S from './store.js';
 import * as nav from './nav.js';
-import { FORMULAS, fmtDateLong } from './calc.js';
+import { FORMULAS, fmtDateLong, parseNum } from './calc.js';
 import { applyTheme } from './theme.js';
 import { validateSecret, strengthHint } from './views-lock.js';
 import { VERSION } from './version.js';
 
 const set = (k, v) => { S.data.settings[k] = v; S.touch(); nav.refresh(); };
+
+async function changeWaistRule(which) {
+  const rules = S.logData().rules;
+  const isRatio = which === 'ratio';
+  const now = isRatio ? `1 cm of waist per ${rules.kgPerCm} kg gained` : `+${rules.maxCm} cm above baseline`;
+  const sure = await confirmDialog({
+    title: 'Change this rule?',
+    message: `Are you sure you want to change the ${isRatio ? 'waist allowance' : 'maximum waist gain'}? It is currently ${now}. Every status badge and allowance line in the body log will use the new number.`,
+    ok: 'Yes, change it', danger: true,
+  });
+  if (!sure) return;
+  const v = await formDialog(isRatio
+    ? { title: 'Waist Allowance', ok: 'Save', message: 'Waist growth allowed for each kg gained over your baseline weight. The default is 1 cm for every 2 kg.', fields: [{ key: 'n', label: 'kg gained per 1 cm of waist', inputmode: 'decimal', value: rules.kgPerCm }],
+        validate: (x) => { const n = parseNum(x.n); return n == null || n < 0.1 || n > 50 ? 'Enter a number of kg between 0.1 and 50.' : null; } }
+    : { title: 'Maximum Waist Gain', ok: 'Save', message: 'If either site reaches this many cm above its baseline the badge turns red (end the bulk). The default is 4 cm.', fields: [{ key: 'n', label: 'Maximum gain above baseline (cm)', inputmode: 'decimal', value: rules.maxCm }],
+        validate: (x) => { const n = parseNum(x.n); return n == null || n < 0.5 || n > 50 ? 'Enter a number of cm between 0.5 and 50.' : null; } });
+  if (!v) return;
+  const n = Math.round(parseNum(v.n) * 100) / 100;
+  S.setLogRules(isRatio ? { kgPerCm: n } : { maxCm: n });
+  nav.refresh();
+  toast('Rule updated');
+}
 
 async function changePasscode() {
   const numeric = S.vaultInfo().numeric;
@@ -220,6 +242,12 @@ export function settingsRoot() {
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn btn-sm' + (st.restBell !== false ? ' btn-primary' : ''), 'aria-pressed': String(st.restBell !== false), text: st.restBell !== false ? 'On' : 'Off', onclick: () => set('restBell', st.restBell === false) }))),
       h('p', { class: 'hint', text: 'Estimates get less reliable as reps go up, so sets above the limit are left out of the 1RM chart. Warm-up and drop sets are never used. The blend averages three well-known formulas to smooth out any single formula’s bias.' })),
+
+    card('Waist Rules',
+      ...[['ratio', 'Waist allowance', `1 cm per ${S.logData().rules.kgPerCm} kg gained`], ['max', 'Maximum waist gain', `+${S.logData().rules.maxCm} cm above baseline`]].map(([k, t, v]) => h('div', { class: 'row-between' },
+        h('div', { class: 'row-main ver' }, h('span', { class: 'row-title', text: t }), h('span', { class: 'hint', text: v })),
+        h('div', { class: 'btn-row' }, h('button', { class: 'btn btn-sm', text: 'Change', onclick: () => changeWaistRule(k) })))),
+      h('p', { class: 'hint', text: 'These drive the status badges on the Waist tab. Changing either asks you to confirm first.' })),
 
     card('Appearance',
       segmented([['dark', 'Dark'], ['light', 'Light'], ['system', 'Match phone']], st.theme, (v) => { applyTheme(v); set('theme', v); })),
