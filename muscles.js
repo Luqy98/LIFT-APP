@@ -122,6 +122,7 @@ const RULES = [
   [/push-up \(incline\)|incline push/, 'lc c', 'fd tri ab'],
   [/dips \(chest\)|chest dip/, 'lc c tri', 'fd'],
   [/bench dip|triceps dip|dip \(machine\)|^dips?$|(^| )dips?( |$)/, 'tri', 'lc c fd'],
+  [/push-up \(plus\)|push-up plus/, 'c', 'fd tri rc ab'],
   [/^dumbbell press$|^db press$|bench press|chest press|machine press|push-up|push up|pushup|squeeze press|svend|floor press|chest-press/, 'c', 'fd tri'],
   // --- shoulders ---
   [/cuban/, 'rc sd', 'rd fd tr'],
@@ -187,6 +188,7 @@ const RULES = [
   [/sled|prowler/, 'q gl', 'ca ham'],
   [/wall sit/, 'q', 'gl ca ad'],
   // --- core ---
+  [/hanging leg raise \(obliques\)/, 'ob ab', 'hf fa'],
   [/side plank/, 'ob', 'ab abd'],
   [/oblique|russian|woodchop|side bend|windmill|medicine ball twist|landmine twist|pallof/, 'ob', 'ab'],
   [/spiderman/, 'ab ob', 'hf fd'],

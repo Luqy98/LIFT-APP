@@ -437,3 +437,6 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.52.0
 - Body parts: the per-part "Units" link is replaced by a per-part target ("Set target" / "Target 40 cm"). The target is drawn as a dashed line on that part's chart and shows in the legend; leave it empty to remove it. For arms, forearms, thighs and calves it applies to both sides. The "All units" switch is unchanged. Targets are kept in backups and appear in the Share-with-Claude export.
+
+## 2.53.0
+- Two new default exercises, each with its own mascot drawing in dark and light mode: Push-Up (Plus) (primary Mid Chest; secondary Front Delts, Triceps, Rotator Cuff, Abs) and Hanging Leg Raise (Obliques) (primary Obliques and Lower Abs; secondary Upper Abs, Hip Flexors, grip). Existing libraries get both once; coaching cues and notes are left for you to add.
