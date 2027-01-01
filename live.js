@@ -95,18 +95,24 @@ setInterval(() => {
     if (rest) {
       if (!S.activeSession()) { clearRest(); onChange(); return; }
       if (Date.now() >= rest.end) {
-        // If the bell wasn't pre-scheduled on the audio clock (no audio support), ring now.
-        if (!rest.bell && S.data.settings.restBell !== false) scheduleBell(0);
+        // Ring now if the pre-scheduled bell hasn't started (no audio support, or the audio clock fell behind).
+        if (S.data.settings.restBell !== false && !(rest.bell && rest.bell.started())) { rest.bell?.cancel(); scheduleBell(0); }
         rest = null;
         saveLive();
         if (S.data.settings.restBell !== false) buzz();
         onChange(true);
         return;
       }
+      // Keep the bell pinned to the timer: if the audio clock has wandered from the wall clock, place it again.
+      const dr = rest.bell?.driftMs?.();
+      if (dr != null && Math.abs(dr) > 120) plan();
       for (const el of document.querySelectorAll('[data-rest-time]')) el.textContent = fmtDuration(left() * 1000);
     }
   } catch { /* ignore */ }
 }, 500);
+
+// Coming back to the app (or the audio waking up) re-pins the bell to the timer.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && rest && rest.end > Date.now()) plan(); });
 
 /** The bar above the tabs. Pass the session id of the screen being shown so it hides on the workout's own screen. */
 export function liveBar(currentSessionId) {

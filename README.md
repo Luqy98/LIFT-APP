@@ -440,3 +440,7 @@ node tests/e2e.mjs          # drives the real app in headless Chrome at phone si
 
 ## 2.53.0
 - Two new default exercises, each with its own mascot drawing in dark and light mode: Push-Up (Plus) (primary Mid Chest; secondary Front Delts, Triceps, Rotator Cuff, Abs) and Hanging Leg Raise (Obliques) (primary Obliques and Lower Abs; secondary Upper Abs, Hip Flexors, grip). Existing libraries get both once; coaching cues and notes are left for you to add.
+
+## 2.53.1
+- Rest bell stays in step with the timer: it is placed on the audio clock only once the audio is really running, is re-pinned if the audio clock drifts from the real clock or when you come back to the app, and rings straight away if it has fallen behind. Adding or removing time and starting a new timer all re-pin it.
+- Bell sound: the same bell, now three clearly separate hits (0.45 s apart) with a faint keep-awake tone beforehand so the phone speaker does not swallow the first one. Vibration follows the same three-hit rhythm.

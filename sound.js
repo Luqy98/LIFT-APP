@@ -20,40 +20,67 @@ for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener
 // Inharmonic partials give the metallic "ding" of a ring bell.
 const PARTIALS = [[1, 1], [2.01, 0.55], [2.76, 0.45], [5.4, 0.22], [8.93, 0.12]];
 
-function strike(c, out, when, base) {
+function strike(c, out, when, base, boost = 1) {
   const nodes = [];
   for (const [mult, amp] of PARTIALS) {
     const o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.value = base * mult;
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(amp, when + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 1.5 / Math.sqrt(mult));
+    g.gain.exponentialRampToValueAtTime(amp * boost, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 1.3 / Math.sqrt(mult));
     o.connect(g); g.connect(out);
-    o.start(when); o.stop(when + 1.7);
+    o.start(when); o.stop(when + 1.5);
     nodes.push(o);
   }
   return nodes;
 }
 
+const STRIKES = [0, 0.45, 0.9];   // three separate hits, spaced so each one is heard on its own
+
 /**
- * Schedule the round-start bell `delayMs` from now (0 = now). Returns { cancel() } or null if audio isn't available.
- * Three quick strikes, like the bell that opens a round.
+ * Ring the round-start bell `delayMs` from now (0 = now). Returns { cancel(), driftMs(), started() } or null if audio isn't available.
+ * The bell is pinned to the wall clock: it is placed on the audio clock only once the audio is really running, and
+ * driftMs() says how far the audio clock has wandered from the wall clock so the caller can re-pin it.
+ * While waiting, a barely audible tone keeps the phone's speaker awake so the first hit isn't swallowed.
  */
 export function scheduleBell(delayMs = 0) {
   const c = context();
   if (!c) return null;
-  if (c.state === 'suspended') c.resume().catch(() => {});
-  const master = c.createGain();
-  master.gain.value = 0.32;
-  master.connect(c.destination);
-  const t0 = c.currentTime + Math.max(0, delayMs) / 1000;
-  const all = [];
-  [0, 0.3, 0.6].forEach((dt) => all.push(...strike(c, master, t0 + dt, 880)));
+  const target = Date.now() + Math.max(0, delayMs);
+  let cancelled = false, t0 = null, master = null, keep = null, all = [];
+  const stopAll = () => {
+    for (const o of all) { try { o.stop(); } catch { /* already stopped */ } }
+    all = [];
+    try { keep?.stop(); } catch { /* ignore */ }
+    try { master?.disconnect(); } catch { /* ignore */ }
+  };
+  const arm = () => {
+    if (cancelled || master) return;
+    const wait = Math.max(0, target - Date.now()) / 1000;
+    master = c.createGain();
+    master.gain.value = 0.34;
+    master.connect(c.destination);
+    t0 = c.currentTime + wait;
+    if (wait > 0.4) {   // keep-alive: a very quiet low tone, faded in and out, from now until just before the bell
+      keep = c.createOscillator();
+      const g = c.createGain();
+      keep.type = 'sine'; keep.frequency.value = 55;
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.002, c.currentTime + 0.3);
+      g.gain.setValueAtTime(0.002, t0 - 0.15);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 - 0.02);
+      keep.connect(g); g.connect(c.destination);
+      keep.start(c.currentTime); keep.stop(t0);
+    }
+    STRIKES.forEach((dt, i) => all.push(...strike(c, master, t0 + dt, 880, i === 0 ? 1.15 : 1)));
+  };
+  if (c.state === 'running') arm();
+  else c.resume().then(arm, arm);   // pin to the audio clock only once it is really ticking
   return {
-    cancel() {
-      for (const o of all) { try { o.stop(); } catch { /* already stopped */ } }
-      try { master.disconnect(); } catch { /* ignore */ }
-    },
+    cancel() { cancelled = true; stopAll(); },
+    /** Audio clock minus wall clock, in ms, for the time left until the bell (0 = perfectly in step). null until armed. */
+    driftMs() { return t0 == null || c.state !== 'running' ? null : (t0 - c.currentTime) * 1000 - (target - Date.now()); },
+    started() { return t0 != null && c.state === 'running' && c.currentTime >= t0 - 0.25; },
   };
 }
 
@@ -63,10 +90,10 @@ export function buzz() {
     const H = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Haptics;
     if (H?.vibrate) {
       H.vibrate({ duration: 300 });
-      setTimeout(() => H.vibrate({ duration: 300 }), 600);
-      setTimeout(() => H.vibrate({ duration: 300 }), 1200);
+      setTimeout(() => H.vibrate({ duration: 300 }), 450);
+      setTimeout(() => H.vibrate({ duration: 300 }), 900);
       return;
     }
-    navigator.vibrate?.([300, 300, 300, 300, 300]);
+    navigator.vibrate?.([300, 150, 300, 150, 300]);
   } catch { /* vibration is optional */ }
 }
