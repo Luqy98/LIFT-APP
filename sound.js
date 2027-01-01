@@ -97,3 +97,23 @@ export function buzz() {
     navigator.vibrate?.([300, 150, 300, 150, 300]);
   } catch { /* vibration is optional */ }
 }
+
+// ---- Android app: the bell is rung by the phone itself at the exact end time, so it works with the screen off,
+// ---- another app in front, or Spotify playing (the music ducks for a moment). Everywhere else the WebAudio bell above is used.
+const nativeBell = () => {
+  try {
+    const N = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.LiftNotify : null;
+    return N && typeof N.scheduleBell === 'function' ? N : null;
+  } catch { return null; }
+};
+export const hasNativeBell = () => !!nativeBell();
+/** Resolves true if the phone accepted the bell (an older app without it, or a refusal, resolves false). */
+export function scheduleNativeBell(endMs) {
+  const N = nativeBell();
+  if (!N) return Promise.resolve(false);
+  return N.scheduleBell({ endsAt: Math.round(endMs) }).then(() => true, () => false);
+}
+export function cancelNativeBell() {
+  const N = nativeBell();
+  if (N) N.cancelBell().catch(() => {});
+}

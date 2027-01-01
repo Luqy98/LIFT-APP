@@ -3,7 +3,7 @@
 import { h, toast } from './ui.js';
 import * as S from './store.js';
 import { fmtDuration } from './calc.js';
-import { scheduleBell, buzz } from './sound.js';
+import { scheduleBell, buzz, hasNativeBell, scheduleNativeBell, cancelNativeBell } from './sound.js';
 
 let rest = null;       // { end:ms, bell:{cancel}|null, rung:boolean }
 let onChange = () => {};
@@ -60,7 +60,22 @@ function askNotify() {
 
 function plan() {
   rest.bell?.cancel();
-  rest.bell = S.data.settings.restBell === false ? null : scheduleBell(rest.end - Date.now());
+  rest.bell = null;
+  const mine = rest, end = rest.end;
+  const token = mine.token = (mine.token || 0) + 1;
+  mine.native = false;
+  if (S.data.settings.restBell === false) { cancelNativeBell(); return; }
+  if (hasNativeBell()) {
+    // Android app: the phone rings the bell itself at the exact end time. If it refuses, fall back to the in-app bell.
+    mine.native = true;
+    scheduleNativeBell(end).then((ok) => {
+      if (ok || rest !== mine || mine.token !== token) return;
+      mine.native = false;
+      mine.bell = scheduleBell(end - Date.now());
+    });
+    return;
+  }
+  rest.bell = scheduleBell(end - Date.now());
 }
 
 /** Ticking a set starts (or restarts) the rest timer, replacing any running one. Manual starts from the
@@ -83,6 +98,7 @@ export function adjustRest(ms) {
 }
 export function clearRest() {
   rest?.bell?.cancel();
+  if (rest?.native) cancelNativeBell();
   rest = null;
   saveLive();
 }
@@ -96,10 +112,11 @@ setInterval(() => {
       if (!S.activeSession()) { clearRest(); onChange(); return; }
       if (Date.now() >= rest.end) {
         // Ring now if the pre-scheduled bell hasn't started (no audio support, or the audio clock fell behind).
-        if (S.data.settings.restBell !== false && !(rest.bell && rest.bell.started())) { rest.bell?.cancel(); scheduleBell(0); }
+        if (S.data.settings.restBell !== false && !rest.native && !(rest.bell && rest.bell.started())) { rest.bell?.cancel(); scheduleBell(0); }
+        const wasNative = rest.native;
         rest = null;
         saveLive();
-        if (S.data.settings.restBell !== false) buzz();
+        if (S.data.settings.restBell !== false && !wasNative) buzz();
         onChange(true);
         return;
       }

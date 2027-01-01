@@ -109,6 +109,7 @@ jobs:
           package $PKG;
 
           import android.Manifest;
+          import android.app.AlarmManager;
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
@@ -219,6 +220,37 @@ jobs:
               call.resolve(r);
             }
 
+
+            @PluginMethod
+            public void scheduleBell(PluginCall call) {
+              Context ctx = getContext();
+              long endsAt = call.getData().optLong("endsAt", 0);
+              AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+              if (am == null || endsAt <= 0) { call.reject("no alarm service"); return; }
+              PendingIntent pi = bellIntent(ctx);
+              try {
+                if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pi);
+                else if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pi);
+                else am.setExact(AlarmManager.RTC_WAKEUP, endsAt, pi);
+                call.resolve();
+              } catch (SecurityException e) {
+                call.reject("alarm refused");
+              }
+            }
+
+            @PluginMethod
+            public void cancelBell(PluginCall call) {
+              Context ctx = getContext();
+              AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+              if (am != null) am.cancel(bellIntent(ctx));
+              call.resolve();
+            }
+
+            private static PendingIntent bellIntent(Context ctx) {
+              Intent i = new Intent(ctx, LiftBellReceiver.class);
+              return PendingIntent.getBroadcast(ctx, 4712, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            }
+
             @PluginMethod
             public void hide(PluginCall call) {
               NotificationManagerCompat.from(getContext()).cancel(NOTE_ID);
@@ -226,6 +258,78 @@ jobs:
             }
           }
           JAVA
+
+          cat > "$D/LiftBellReceiver.java" <<JAVA
+          package $PKG;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.res.AssetFileDescriptor;
+          import android.media.AudioAttributes;
+          import android.media.AudioFocusRequest;
+          import android.media.AudioManager;
+          import android.media.MediaPlayer;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import android.os.VibrationEffect;
+          import android.os.Vibrator;
+
+          // Rings the rest bell (three hits, ducking any music) and buzzes, at the exact end of the rest timer,
+          // even with the screen off or the app in the background. Scheduled by LiftNotifyPlugin.scheduleBell.
+          public class LiftBellReceiver extends BroadcastReceiver {
+            @Override
+            public void onReceive(final Context ctx, Intent intent) {
+              final PendingResult pr = goAsync();
+              final PowerManager.WakeLock wl = ((PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lift:bell");
+              wl.acquire(8000);
+              final AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+              final AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+              final AudioFocusRequest[] req = new AudioFocusRequest[1];
+              final boolean[] done = { false };
+              final Runnable finish = new Runnable() {
+                public void run() {
+                  synchronized (done) { if (done[0]) return; done[0] = true; }
+                  try { if (Build.VERSION.SDK_INT >= 26 && req[0] != null) am.abandonAudioFocusRequest(req[0]); } catch (Exception e) { }
+                  try { if (wl.isHeld()) wl.release(); } catch (Exception e) { }
+                  pr.finish();
+                }
+              };
+              try {
+                Vibrator v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) {
+                  long[] pat = { 0, 300, 150, 300, 150, 300 };
+                  if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(pat, -1)); else v.vibrate(pat, -1);
+                }
+              } catch (Exception e) { }
+              try {
+                if (Build.VERSION.SDK_INT >= 26) {
+                  req[0] = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build();
+                  am.requestAudioFocus(req[0]);
+                }
+                int id = ctx.getResources().getIdentifier("lift_bell", "raw", ctx.getPackageName());
+                AssetFileDescriptor afd = ctx.getResources().openRawResourceFd(id);
+                final MediaPlayer mp = new MediaPlayer();
+                mp.setAudioAttributes(attrs);
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+                mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer m) { m.release(); finish.run(); } });
+                mp.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer m, int w, int e) { m.release(); finish.run(); return true; } });
+                mp.prepare();
+                mp.start();
+              } catch (Exception e) {
+                finish.run();
+              }
+            }
+          }
+          JAVA
+          mkdir -p app/src/main/res/raw
+          cp ../lift_bell.wav app/src/main/res/raw/lift_bell.wav
+          M=app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n    <application#' "$M"
+          sed -i "s#</application>#<receiver android:name=\"$PKG.LiftBellReceiver\" android:exported=\"false\" />\n    </application>#" "$M"
+          grep -n "LiftBellReceiver\|EXACT_ALARM" "$M"
+
           case "$F" in
             *.java) sed -i 's/super.onCreate(savedInstanceState);/registerPlugin(LiftNotifyPlugin.class);\n    super.onCreate(savedInstanceState);/' "$F" ;;
             *.kt) sed -i 's/super.onCreate(savedInstanceState)/registerPlugin(LiftNotifyPlugin::class.java)\n    super.onCreate(savedInstanceState)/' "$F" ;;
